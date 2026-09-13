@@ -8,7 +8,11 @@ import { ArrowUp, ArrowDown, ArrowUpDown, Copy, Check } from 'lucide-react';
 import {
   formatCellValue,
   formatEditValue,
-  isDateLikeValue,
+  isDateOnlyColumnType,
+  isDateTimeColumnType,
+  isDateOnlyValue,
+  isDateTimeValue,
+  toDateInput,
   toDateTimeLocalInput,
 } from '@/lib/formatCellValue';
 
@@ -230,12 +234,33 @@ export function ResultsPanelTable({
                       )}
                     >
                       {isEditing ? (
-                        isDateLikeValue(row[col], colType) ? (
+                        isDateOnlyColumnType(colType) || isDateOnlyValue(editingCell.value, colType) ? (
+                          <input
+                            autoFocus
+                            type="date"
+                            className="absolute inset-0 w-full h-full bg-background border-2 border-primary outline-none px-2.5 z-20 shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
+                            value={toDateInput(editingCell.value)}
+                            onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
+                            onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleSave();
+                              }
+                              if (e.key === 'Escape') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setEditingCell(null);
+                              }
+                            }}
+                          />
+                        ) : isDateTimeColumnType(colType) || isDateTimeValue(editingCell.value, colType) ? (
                           <input
                             autoFocus
                             type="datetime-local"
                             className="absolute inset-0 w-full h-full bg-background border-2 border-primary outline-none px-2.5 z-20 shadow-[inset_0_1px_2px_rgba(0,0,0,0.1)]"
-                            value={toDateTimeLocalInput(formatEditValue(editingCell.value, colType))}
+                            value={toDateTimeLocalInput(editingCell.value)}
                             onChange={(e) => setEditingCell({ ...editingCell, value: e.target.value })}
                             onClick={(e) => e.stopPropagation()}
                             onKeyDown={(e) => {

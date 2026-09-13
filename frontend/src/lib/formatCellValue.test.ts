@@ -5,9 +5,13 @@ import {
   formatCellValue,
   formatEditValue,
   isDateLikeValue,
+  isDateOnlyValue,
+  isDateTimeValue,
   isNumericColumnType,
   isDateTimeColumnType,
+  isDateOnlyColumnType,
   isBooleanColumnType,
+  toDateInput,
   toDateTimeLocalInput,
 } from '@/lib/formatCellValue';
 
@@ -142,6 +146,26 @@ describe('isDateLikeValue', () => {
   });
 });
 
+describe('isDateOnlyValue & isDateTimeValue', () => {
+  it('differentiates date-only strings and column types', () => {
+    expect(isDateOnlyValue('2024-05-14')).toBe(true);
+    expect(isDateOnlyValue('2024-05-14 10:00:00')).toBe(false);
+    expect(isDateOnlyValue(null, 'DATE')).toBe(true);
+    expect(isDateOnlyValue(null, 'DATETIME')).toBe(false);
+    expect(isDateOnlyValue(12345, 'INT')).toBe(false);
+  });
+
+  it('differentiates datetime strings, numbers and column types', () => {
+    expect(isDateTimeValue('2024-05-14 10:00:00')).toBe(true);
+    expect(isDateTimeValue('2024-05-14T10:00')).toBe(true);
+    expect(isDateTimeValue('2024-05-14')).toBe(false);
+    expect(isDateTimeValue(null, 'DATETIME')).toBe(true);
+    expect(isDateTimeValue(null, 'TIMESTAMP')).toBe(true);
+    expect(isDateTimeValue(null, 'DATE')).toBe(false);
+    expect(isDateTimeValue(1374796800000)).toBe(true);
+  });
+});
+
 describe('isNumericColumnType & isDateTimeColumnType & isBooleanColumnType', () => {
   it('identifies boolean types correctly', () => {
     expect(isBooleanColumnType('BOOLEAN')).toBe(true);
@@ -165,13 +189,38 @@ describe('isNumericColumnType & isDateTimeColumnType & isBooleanColumnType', () 
     expect(isNumericColumnType(undefined)).toBe(false);
   });
 
-  it('identifies datetime types correctly', () => {
+  it('identifies date-only and datetime types correctly', () => {
+    expect(isDateOnlyColumnType('DATE')).toBe(true);
+    expect(isDateOnlyColumnType('date')).toBe(true);
+    expect(isDateOnlyColumnType('DATETIME')).toBe(false);
+    expect(isDateOnlyColumnType('TIMESTAMP')).toBe(false);
+
     expect(isDateTimeColumnType('DATETIME')).toBe(true);
     expect(isDateTimeColumnType('TIMESTAMP')).toBe(true);
-    expect(isDateTimeColumnType('DATE')).toBe(true);
-    expect(isDateTimeColumnType('TIME')).toBe(true);
+    expect(isDateTimeColumnType('DATE')).toBe(false);
     expect(isDateTimeColumnType('VARCHAR')).toBe(false);
     expect(isDateTimeColumnType(undefined)).toBe(false);
+  });
+});
+
+describe('toDateInput', () => {
+  it('converts display dates and timestamps to date input format (YYYY-MM-DD)', () => {
+    expect(toDateInput('2013-07-26 00:00:00')).toBe('2013-07-26');
+    expect(toDateInput('2013-07-26T15:30:00')).toBe('2013-07-26');
+    expect(toDateInput(1374796800000)).toBe('2013-07-26');
+    expect(toDateInput('1374796800000')).toBe('2013-07-26');
+    expect(toDateInput(null)).toBe('');
+    expect(toDateInput(undefined)).toBe('');
+    expect(toDateInput('')).toBe('');
+    expect(toDateInput('null')).toBe('');
+  });
+
+  it('preserves partial and intermediate keystroke years without jumping to 1901', () => {
+    expect(toDateInput('0001-05-14')).toBe('0001-05-14');
+    expect(toDateInput('0019-05-14')).toBe('0019-05-14');
+    expect(toDateInput('0199-05-14')).toBe('0199-05-14');
+    expect(toDateInput('1995-05-14')).toBe('1995-05-14');
+    expect(toDateInput('0002-01-01')).toBe('0002-01-01');
   });
 });
 
@@ -179,6 +228,14 @@ describe('toDateTimeLocalInput', () => {
   it('converts the display date to datetime-local format (UTC)', () => {
     expect(toDateTimeLocalInput('2013-07-26 00:00:00')).toBe('2013-07-26T00:00');
     expect(toDateTimeLocalInput('1374796800000')).toBe('2013-07-26T00:00');
+    expect(toDateTimeLocalInput(null)).toBe('');
+    expect(toDateTimeLocalInput('null')).toBe('');
+  });
+
+  it('preserves intermediate keystroke years in datetime inputs', () => {
+    expect(toDateTimeLocalInput('0001-05-14T10:00')).toBe('0001-05-14T10:00');
+    expect(toDateTimeLocalInput('0019-05-14T10:00')).toBe('0019-05-14T10:00');
+    expect(toDateTimeLocalInput('1995-05-14T10:00')).toBe('1995-05-14T10:00');
   });
 });
 
@@ -186,6 +243,19 @@ describe('coerceEditedDateValue', () => {
   it('converts an edited date back to a number when the original was epoch millis', () => {
     expect(coerceEditedDateValue('2013-07-26 00:00:00', 1374796800000)).toBe(1374796800000);
     expect(coerceEditedDateValue('2013-07-26T00:00', 1374796800000)).toBe(1374796800000);
+  });
+
+  it('formats date-only columns as YYYY-MM-DD even if input has time', () => {
+    expect(coerceEditedDateValue('2024-05-14T00:00', '2024-05-10', 'DATE')).toBe('2024-05-14');
+    expect(coerceEditedDateValue('2024-05-14 12:30:00', '2024-05-10', 'date')).toBe('2024-05-14');
+    expect(coerceEditedDateValue('2024-05-14', null, 'DATE')).toBe('2024-05-14');
+    expect(coerceEditedDateValue('2024-05-14T10:00', null, 'DATE')).toBe('2024-05-14');
+  });
+
+  it('formats datetime columns as YYYY-MM-DD HH:mm:ss for SQL when original was string or null', () => {
+    expect(coerceEditedDateValue('2024-05-14T10:30', null, 'DATETIME')).toBe('2024-05-14 10:30:00');
+    expect(coerceEditedDateValue('2024-05-14T10:30', '2024-05-10 00:00:00', 'DATETIME')).toBe('2024-05-14 10:30:00');
+    expect(coerceEditedDateValue('2024-05-14T10:30', null, 'TIMESTAMP')).toBe('2024-05-14 10:30:00');
   });
 
   it('handles boolean columns cleanly without date coercion', () => {
@@ -221,8 +291,10 @@ describe('coerceEditedDateValue', () => {
     ).toEqual({ $date: { $numberLong: '1374796800000' } });
   });
 
-  it('returns null when emptied', () => {
+  it('returns null when emptied or typed as null', () => {
     expect(coerceEditedDateValue('', 1374796800000)).toBeNull();
+    expect(coerceEditedDateValue('null', '2024-05-14', 'DATE')).toBeNull();
+    expect(coerceEditedDateValue('NULL', '2024-05-14', 'DATE')).toBeNull();
   });
 
   it('returns the parsed value when it is not a parseable date', () => {

@@ -44,7 +44,11 @@ import {
   coerceEditedDateValue,
   formatCellValue,
   formatEditValue,
-  isDateLikeValue,
+  isDateOnlyColumnType,
+  isDateTimeColumnType,
+  isDateOnlyValue,
+  isDateTimeValue,
+  toDateInput,
   toDateTimeLocalInput,
 } from '@/lib/formatCellValue';
 import { Button } from '@/components/ui/Button';
@@ -296,9 +300,14 @@ export function DataTab({
     return t === 'boolean' || t === 'bool' || t.startsWith('tinyint(1)') || t === 'bit' || t === 'bit(1)';
   };
 
+  const isDateOnlyColumn = (col: string): boolean => {
+    const t = columnMeta[col]?.type;
+    return isDateOnlyColumnType(t);
+  };
+
   const isDateTimeColumn = (col: string): boolean => {
-    const t = (columnMeta[col]?.type ?? '').toLowerCase();
-    return t.includes('date') || t.includes('time');
+    const t = columnMeta[col]?.type;
+    return isDateTimeColumnType(t) || (Boolean(t) && t.toLowerCase().includes('time') && !t.toLowerCase().includes('date'));
   };
 
 
@@ -1103,7 +1112,7 @@ export function DataTab({
                               row,
                               rowIndex: i,
                               column: col,
-                              dateTime: isDateTimeColumn(col),
+                              dateTime: isDateTimeColumn(col) || isDateOnlyColumn(col),
                             });
                           }}
                           title="Double-click to edit"
@@ -1123,11 +1132,11 @@ export function DataTab({
                                   onKeyDown={(e) => onInputKeyDown(e, row)}
                                 >
                                   <option value="">NULL</option>
-                                  {[editValue, ...enumValuesFor(col)]
-                                    .filter((v, idx, arr) => v !== '' && arr.indexOf(v) === idx)
-                                    .map((v) => (
-                                      <option key={v} value={v}>{v}</option>
-                                    ))}
+                                  {enumValuesFor(col).map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
                                 </select>
                               ) : isBooleanColumn(col) ? (
                                 (() => {
@@ -1155,12 +1164,21 @@ export function DataTab({
                                     </button>
                                   );
                                 })()
-                              ) : isDateLikeValue(value) || isDateTimeColumn(col) ? (
+                              ) : isDateOnlyColumn(col) || isDateOnlyValue(value, columnMeta[col]?.type) ? (
+                                <input
+                                  autoFocus
+                                  type="date"
+                                  className="w-full bg-muted border border-border px-1 py-0.5 rounded outline-none"
+                                  value={toDateInput(editValue)}
+                                  onChange={(e) => setEditValue(e.target.value)}
+                                  onKeyDown={(e) => onInputKeyDown(e, row)}
+                                />
+                              ) : isDateTimeColumn(col) || isDateTimeValue(value, columnMeta[col]?.type) ? (
                                 <input
                                   autoFocus
                                   type="datetime-local"
                                   className="w-full bg-muted border border-border px-1 py-0.5 rounded outline-none"
-                                  value={toDateTimeLocalInput(formatEditValue(value))}
+                                  value={toDateTimeLocalInput(editValue)}
                                   onChange={(e) => setEditValue(e.target.value)}
                                   onKeyDown={(e) => onInputKeyDown(e, row)}
                                 />

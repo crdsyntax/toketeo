@@ -43,14 +43,26 @@ export function isNumericColumnType(columnType?: string): boolean {
   );
 }
 
+export function isDateOnlyColumnType(columnType?: string): boolean {
+  if (!columnType) return false;
+  const t = columnType.toLowerCase().trim();
+  return t.includes('date') && !t.includes('time') && !t.includes('timestamp');
+}
+
 export function isDateTimeColumnType(columnType?: string): boolean {
   if (!columnType) return false;
   const t = columnType.toLowerCase().trim();
   return (
-    t.includes('date') ||
-    t.includes('time') ||
-    t.includes('timestamp')
+    t.includes('datetime') ||
+    t.includes('timestamp') ||
+    (t.includes('date') && t.includes('time'))
   );
+}
+
+export function isAnyDateOrTimeColumnType(columnType?: string): boolean {
+  if (!columnType) return false;
+  const t = columnType.toLowerCase().trim();
+  return t.includes('date') || t.includes('time') || t.includes('timestamp');
 }
 
 function formatEpochMillis(ms: number): string | null {
@@ -60,6 +72,7 @@ function formatEpochMillis(ms: number): string | null {
 }
 
 function parseDatePayload(d: unknown): dayjs.Dayjs | null {
+  if (d === null || d === undefined) return null;
   if (typeof d === 'number') {
     if (d >= EPOCH_MS_MIN && d <= EPOCH_MS_MAX) {
       const parsed = dayjs.utc(d);
@@ -69,6 +82,7 @@ function parseDatePayload(d: unknown): dayjs.Dayjs | null {
   }
   if (typeof d === 'string') {
     const s = d.trim();
+    if (s === '' || s.toLowerCase() === 'null') return null;
     if (/^\d{13}$/.test(s)) {
       const parsed = dayjs.utc(Number(s));
       return parsed.isValid() ? parsed : null;
@@ -76,24 +90,47 @@ function parseDatePayload(d: unknown): dayjs.Dayjs | null {
     const isIsoOrSqlDate =
       /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/.test(s);
     if (isIsoOrSqlDate) {
-      const parsed = dayjs.utc(s.replace(' ', 'T'));
-      return parsed.isValid() ? parsed : null;
+      let parsed = dayjs.utc(s.replace(' ', 'T'));
+      if (!parsed.isValid()) return null;
+      const yearMatch = s.match(/^(\d{4})-/);
+      if (yearMatch) {
+        const expectedYear = Number(yearMatch[1]);
+        if (parsed.year() !== expectedYear) {
+          parsed = parsed.year(expectedYear);
+        }
+      }
+      return parsed;
     }
     return null;
   }
-  if (d && typeof d === 'object') {
+  if (typeof d === 'object') {
     const numLong = (d as Record<string, unknown>).$numberLong;
     if (numLong !== undefined) {
       const parsed = dayjs.utc(Number(numLong));
       return parsed.isValid() ? parsed : null;
     }
+    const dateVal = (d as Record<string, unknown>).$date;
+    if (dateVal !== undefined) {
+      return parseDatePayload(dateVal);
+    }
   }
   return null;
 }
 
-export function isDateLikeValue(value: DbValue, columnType?: string): boolean {
-  if (isBooleanColumnType(columnType)) return false;
-  if (isNumericColumnType(columnType)) return false;
+export function isDateOnlyValue(value: DbValue, columnType?: string): boolean {
+  if (isBooleanColumnType(columnType) || isNumericColumnType(columnType)) return false;
+  if (isDateOnlyColumnType(columnType)) return true;
+  if (isDateTimeColumnType(columnType)) return false;
+  if (typeof value === 'string') {
+    const s = value.trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(s);
+  }
+  return false;
+}
+
+export function isDateTimeValue(value: DbValue, columnType?: string): boolean {
+  if (isBooleanColumnType(columnType) || isNumericColumnType(columnType)) return false;
+  if (isDateOnlyColumnType(columnType)) return false;
   if (isDateTimeColumnType(columnType)) return true;
   if (typeof value === 'boolean') return false;
 
@@ -106,12 +143,13 @@ export function isDateLikeValue(value: DbValue, columnType?: string): boolean {
   if (typeof value === 'string') {
     const s = value.trim();
     if (/^\d{13}$/.test(s)) return formatEpochMillis(Number(s)) !== null;
-    return (
-      /^\d{4}-\d{2}-\d{2}(T|\s)\d{2}:\d{2}/.test(s) ||
-      /^\d{4}-\d{2}-\d{2}$/.test(s)
-    );
+    return /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(s);
   }
   return false;
+}
+
+export function isDateLikeValue(value: DbValue, columnType?: string): boolean {
+  return isDateOnlyValue(value, columnType) || isDateTimeValue(value, columnType);
 }
 
 export function coerceEditedDateValue(edited: string, original: DbValue, columnType?: string): DbValue {
@@ -127,7 +165,7 @@ export function coerceEditedDateValue(edited: string, original: DbValue, columnT
   }
 
   const trimmed = edited.trim();
-  if (trimmed === '') return null;
+  if (trimmed === '' || trimmed.toLowerCase() === 'null') return null;
 
   const parsedInput = parseInputValue(trimmed);
   if (typeof original === 'number' && typeof parsedInput === 'number') {
@@ -135,12 +173,25 @@ export function coerceEditedDateValue(edited: string, original: DbValue, columnT
   }
 
   const parsed = parseDatePayload(trimmed);
-  if (!parsed) return parsedInput;
+  if (!parsed || !parsed.isValid()) return parsedInput;
+
+  const isDateOnly =
+    isDateOnlyColumnType(columnType) ||
+    (!columnType && typeof original === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(original.trim())) ||
+    (!columnType && original === null && /^\d{4}-\d{2}-\d{2}$/.test(trimmed));
+
+  if (isDateOnly) {
+    return parsed.format(DATE_ONLY_FORMAT);
+  }
 
   const ms = parsed.valueOf();
   if (typeof original === 'number') return ms;
   if (typeof original === 'string') {
-    return /^\d{13}$/.test(original) ? String(ms) : trimmed;
+    if (/^\d{13}$/.test(original)) return String(ms);
+    if (isDateTimeColumnType(columnType)) {
+      return parsed.format(DATE_DISPLAY_FORMAT);
+    }
+    return trimmed;
   }
   if (typeof original === 'object' && original !== null) {
     const obj = original as Record<string, unknown>;
@@ -158,14 +209,30 @@ export function coerceEditedDateValue(edited: string, original: DbValue, columnT
       }
     }
   }
+
+  if (isDateTimeColumnType(columnType)) {
+    return parsed.format(DATE_DISPLAY_FORMAT);
+  }
+
   return edited;
 }
 
-export function toDateTimeLocalInput(value: string): string {
-  const trimmed = value.trim();
-  if (trimmed === '') return '';
-  const parsed = parseDatePayload(trimmed);
-  return parsed ? parsed.format('YYYY-MM-DDTHH:mm') : value;
+export function toDateInput(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = typeof value === 'string' ? value.trim() : String(value).trim();
+  if (str === '' || str.toLowerCase() === 'null') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = parseDatePayload(str);
+  return parsed && parsed.isValid() ? parsed.format(DATE_ONLY_FORMAT) : str;
+}
+
+export function toDateTimeLocalInput(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = typeof value === 'string' ? value.trim() : String(value).trim();
+  if (str === '' || str.toLowerCase() === 'null') return '';
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str)) return str;
+  const parsed = parseDatePayload(str);
+  return parsed && parsed.isValid() ? parsed.format('YYYY-MM-DDTHH:mm') : str;
 }
 
 export function formatCellValue(value: DbValue, columnType?: string): string {
@@ -192,6 +259,11 @@ export function formatCellValue(value: DbValue, columnType?: string): string {
   if (isNumericColumnType(columnType)) {
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
+  }
+
+  if (isDateOnlyColumnType(columnType)) {
+    const parsed = parseDatePayload(value);
+    if (parsed && parsed.isValid()) return parsed.format(DATE_ONLY_FORMAT);
   }
 
   if (typeof value === 'number') {
@@ -261,6 +333,11 @@ export function formatEditValue(value: DbValue, columnType?: string): string {
   if (isNumericColumnType(columnType)) {
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
+  }
+
+  if (isDateOnlyColumnType(columnType)) {
+    const parsed = parseDatePayload(value);
+    if (parsed && parsed.isValid()) return parsed.format(DATE_ONLY_FORMAT);
   }
 
   if (typeof value === 'object') {

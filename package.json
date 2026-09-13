@@ -1,6 +1,6 @@
 {
   "name": "toketeo",
-  "version": "0.5.81",
+  "version": "0.5.82",
   "description": "Toketeo Database Client and Administration Panel",
   "author": "crdsyntax <crdsyntax@example.com>",
   "private": true,
@@ -13,6 +13,7 @@
     "format": "prettier --write \"src-tauri/**/*.rs\" \"frontend/src/**/*.{ts,tsx}\"",
     "lint": "cd frontend && bun run lint",
     "docs:agents": "node scripts/generate-agent-docs.js",
+    "specs:check": "bun scripts/check-specs.mjs",
     "agents:audit": "bun scripts/audit-agent-runtime.js",
     "agents:evaluate": "bun scripts/evaluate-agent-runtime.js",
     "agents:enforce": "bun scripts/verify-host-enforcement.js"
