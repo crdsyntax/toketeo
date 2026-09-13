@@ -7,6 +7,12 @@
 <!-- Every PR must be tied to an issue. Link it like "Fixes #123" or "Closes #456". -->
 - Fixes #
 
+## Spec (Spec-Driven Development)
+
+<!-- Every code change must reference a spec. Link it like "Spec: specs/<feature>/spec.md". -->
+- Spec: specs/<feature>/spec.md
+- [ ] No spec required (trivial change: docs, CI, typo)
+
 ## Type of Change
 
 - [ ] Bug fix

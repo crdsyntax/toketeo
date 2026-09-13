@@ -11,6 +11,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  specs:
+    name: Specs (SDD structure)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Validate specs
+        run: bun run specs:check
+
   frontend:
     name: Frontend (lint, typecheck, tests)
     runs-on: ubuntu-latest

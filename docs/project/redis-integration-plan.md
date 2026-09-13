@@ -1,5 +1,7 @@
 # Redis Integration — Implementation Plan
 
+> **Superseded by the SDD spec:** [`specs/redis-integration/`](../../specs/redis-integration/) (`spec.md`, `design.md`, `tasks.md`). This document is kept as historical design context.
+
 ## Overview
 
 Agregar Redis como el 6to engine de bases de datos en Toketeo. Redis es un key-value store con estructuras de datos propias (strings, lists, sets, sorted sets, hashes), lo que requiere una adaptación significativa del modelo `DbDriver` existente — que fue diseñado para motores SQL y documentales.

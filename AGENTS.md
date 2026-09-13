@@ -3,6 +3,7 @@
 Always load:
 - agents/core/engineering.md
 - agents/core/security.md
+- specs/README.md
 
 Profiles:
 
@@ -26,6 +27,12 @@ Process:
 6 Stop
 
 Never load unrelated agent files.
+
+Spec-Driven Development (SDD):
+- No implementation without an approved spec in `specs/<feature>/` (`spec.md` + `design.md` + `tasks.md`).
+- ANALYZE/PLAN produce or update the spec; do not enter EXECUTE until it is approved.
+- Requirements are numbered `R#`, acceptance criteria `AC#`; tasks cite them and tests cite `AC#`.
+- Run `bun run specs:check`. Trivial changes (docs/CI/typos) are exempt.
 
 Signing / Releases:
 - Use the signing key at `D:\Desktop\toketeo-signing\toketeo-signing.key` and its password file `D:\Desktop\toketeo-signing\signing_pass.txt` (same password always; do not rotate).

@@ -25,3 +25,24 @@ jobs:
             if (!hasIssue && !noTask) {
               core.setFailed('This PR must reference a linked issue (e.g. "Fixes #123") or explicitly check "No issue linked".');
             }
+
+      - name: Require spec for code changes (SDD)
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-spec') }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const body = pr.body || '';
+            const noSpec = /\[x\]\s*No spec required/i.test(body);
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100
+            });
+            const codeChanged = files.some(f => /^(src-tauri\/|frontend\/src\/)/.test(f.filename));
+            const specChanged = files.some(f => /^specs\//.test(f.filename));
+            const specLinked = /Spec:\s*specs\/[^\s]+/i.test(body);
+            if (codeChanged && !specChanged && !specLinked && !noSpec) {
+              core.setFailed('SDD: code changes require a spec. Add/update specs/<feature>/ (spec.md, design.md, tasks.md) and reference it as "Spec: specs/<feature>/spec.md", or check "No spec required" for trivial changes.');
+            }
