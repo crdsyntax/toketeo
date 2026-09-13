@@ -1,11 +1,11 @@
 {
-    "version":  "0.5.81",
-    "notes":  "Indicador de actualizacion (boton de descarga) en la esquina inferior derecha cuando hay una nueva version disponible. Timeout de 30s al conectar con mensaje claro de error (feedback si la conexion falla o se cuelga por falta de internet). Fix: DDL de triggers en SQL Server (incluidos DDL triggers a nivel de base).",
-    "pub_date":  "2026-09-02T23:54:53Z",
+    "version":  "0.5.82",
+    "notes":  "Toketeo 0.5.82 - Data type formatting fix: distinguish DATE-only vs DATETIME/TIMESTAMP in results grid and data browser; handle MongoDB $date wrappers; guard null/empty; fix year drift on UTC parse.",
+    "pub_date":  "2026-09-13T04:20:55Z",
     "platforms":  {
                       "windows-x86_64":  {
-                                             "url":  "https://toketeo-updates.crdsyntax.workers.dev/Toketeo_0.5.81_x64_en-US.msi",
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTM3cxUVl0RjBWaUdMQVBRZkVJT2JScjBBcGo1NUlzNVI4RzJvWnBIeHJVUk9yWUZGTmNnb2ZONDVRUEtOeWZyMkRaaURZMUVsQTMvRG4vMmoycVFocTh0R09uaXRvQ2c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzg4MzkzMjkzCWZpbGU6VG9rZXRlb18wLjUuODFfeDY0X2VuLVVTLm1zaQpmd2dFRTJJUlVzU0s4Y3czbllxcUtJd3o0WklOZCtIZUsrQ3pNdUYxVjBQamd1d1ZhdTFheVpib2dZU0s1bXZST00zNG1WMjRJU3E3WVRhYkdJeEFBUT09Cg=="
+                                             "url":  "https://toketeo-updates.crdsyntax.workers.dev/Toketeo_0.5.82_x64_en-US.msi",
+                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTM3cxUVl0RjBWaU14NC9YSjR4VEVzdkdFSG5oaEFsaUNISU9CWkpreld1TTgxSVdZQmdnUkFLVXVndlRJMmhHLzlva0JUQTZaeW9LR0kvckIvZU9qdDdXVlkrSk4xMVFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzg5MjczMjU0CWZpbGU6VG9rZXRlb18wLjUuODJfeDY0X2VuLVVTLm1zaQpBejZyOXpSSnVtRllzbnNpNExRNWNWQVRWTCtxNDhDdWhiWjI0eTNuWUJad1h1UUY5NXM2eWtNc0VCazRNMElQZDhhRE5rZzRyR1hFY1RSdm5lYldBUT09Cg=="
                                          }
                   }
 }
