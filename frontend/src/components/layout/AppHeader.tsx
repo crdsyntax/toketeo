@@ -1,40 +1,37 @@
+import { useState, useRef, useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import {
   LayoutGrid, Terminal, FileText, PanelLeftClose, PanelLeftOpen,
-  GitBranch, Palette, CalendarClock, Sparkles, Flame, Shield, Star, Gauge
+  GitBranch, Palette, CalendarClock, Sparkles, Flame, Shield, Star, Gauge,
+  Server, ChevronDown, Wrench, Lock
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DatabaseType } from '@/types/database'
+import { DatabaseType, Environment } from '@/types/database'
 import { useAppStore } from '@/store/useAppStore'
 import { useAssistantStore } from '@/store/assistantStore'
 import { useGamificationStore } from '@/store/gamificationStore'
 import { APP_PERKS } from '@/lib/gamification'
 import { getEngineConfig } from '@/lib/engine-icons'
 import { NotificationBell } from './NotificationBell'
+import { Logo } from './Logo'
 import type { NavItem, AppHeaderProps } from '@/types/layout'
 
 export type { NavItem, AppHeaderProps } from '@/types/layout'
 
-const navGroups: NavItem[][] = [
-  [
-    { name: 'Explorer', icon: LayoutGrid, path: '/explorer', perkId: null },
-    { name: 'Diagram', icon: GitBranch, path: '/diagram', perkId: 'schema_diagram' },
-  ],
-  [
-    { name: 'Query Editor', icon: Terminal, path: '/query', perkId: null },
-    { name: 'Monitor', icon: Gauge, path: '/monitor', perkId: null },
-    { name: 'Audit', icon: FileText, path: '/audit', perkId: null },
-    { name: 'Scheduler', icon: CalendarClock, path: '/scheduler', perkId: 'query_scheduler' },
-    { name: 'DB Compare', icon: GitBranch, path: '/compare', perkId: 'multi_connection' },
-  ],
-  [
-    { name: 'Assistant', icon: Sparkles, path: '/assistant', perkId: 'ai_assistant' },
-    { name: 'Cross-DB Sync', icon: Star, path: '/cross-db-sync', perkId: 'multi_connection' },
-  ],
-  [
-    { name: 'Settings', icon: Palette, path: '/settings', perkId: null },
-    { name: 'Security', icon: Shield, path: '/security', perkId: null },
-  ],
+const primaryNav: NavItem[] = [
+  { name: 'Connections', icon: Server, path: '/', perkId: null },
+  { name: 'Explorer', icon: LayoutGrid, path: '/explorer', perkId: null },
+  { name: 'Query', icon: Terminal, path: '/query', perkId: null },
+  { name: 'Diagram', icon: GitBranch, path: '/diagram', perkId: 'schema_diagram' },
+  { name: 'Monitor', icon: Gauge, path: '/monitor', perkId: null },
+  { name: 'Audit', icon: FileText, path: '/audit', perkId: null },
+]
+
+const toolItems: NavItem[] = [
+  { name: 'Scheduler', icon: CalendarClock, path: '/scheduler', perkId: 'query_scheduler' },
+  { name: 'DB Compare', icon: GitBranch, path: '/compare', perkId: 'multi_connection' },
+  { name: 'Cross-DB Sync', icon: Star, path: '/cross-db-sync', perkId: 'multi_connection' },
+  { name: 'Security', icon: Shield, path: '/security', perkId: null },
 ]
 
 export function AppHeader({ onOpenGamification }: AppHeaderProps) {
@@ -43,7 +40,21 @@ export function AppHeader({ onOpenGamification }: AppHeaderProps) {
   const unlockedPerks = useGamificationStore((s) => s.unlockedPerks)
   const { level, streak } = useGamificationStore()
   const showAssistant = useAssistantStore((s) => s.showAssistant)
-  const activeEngineType = activeConnection?.type ?? null
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const toolsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!toolsOpen) return
+    const handleClick = (e: MouseEvent) => {
+      if (toolsRef.current && !toolsRef.current.contains(e.target as Node)) {
+        setToolsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [toolsOpen])
+
+  const isToolActive = toolItems.some((t) => t.path === location.pathname)
 
   const enginePills: DatabaseType[] = [
     DatabaseType.POSTGRES,
@@ -56,99 +67,200 @@ export function AppHeader({ onOpenGamification }: AppHeaderProps) {
   ]
 
   return (
-    <header className="h-16 border-b border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-3 shrink-0 relative z-40">
-
-      <div className="flex items-center gap-2">
+    <header className="h-12 border-b border-[var(--border-soft)] bg-[var(--bg-chrome)] flex items-center justify-between px-3 shrink-0 relative z-40 select-none">
+      {/* Brand & Sidebar Toggle */}
+      <div className="flex items-center gap-2.5 shrink-0">
         <button
           onClick={toggleSidebar}
-          className="p-1.5 hover:bg-accent-muted rounded-lg text-muted-foreground hover:text-accent transition-all duration-200"
-          title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+          className="p-1.5 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border-soft)] transition-all"
+          title={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
         >
           {isSidebarOpen ? (
-            <PanelLeftClose className="w-4 h-4" />
+            <PanelLeftClose className="w-3.5 h-3.5" />
           ) : (
-            <PanelLeftOpen className="w-4 h-4" />
+            <PanelLeftOpen className="w-3.5 h-3.5" />
           )}
         </button>
 
-        <Link to="/" className="flex items-center gap-2 select-none group">
-          <img
-            src="./principal.png"
-            alt="Toketeo"
-            className="h-12 w-auto max-w-[160px] object-contain"
-          />
-
+        <Link to="/" className="flex items-center gap-2 group select-none">
+          <Logo size={24} />
+          <span className="font-bold text-xs tracking-tight text-[var(--text-h)] group-hover:text-[var(--accent)] transition-colors font-display">
+            Toketeo
+          </span>
+          <span className="text-[8.5px] font-mono font-bold px-1.5 py-0.2 rounded-[var(--radius-xs)] bg-[var(--surface-2)] text-[var(--muted-2)] border border-[var(--border-soft)] uppercase tracking-wider">
+            STUDIO
+          </span>
         </Link>
       </div>
 
+      {/* Active Host Chip (Nexshell-inspired) */}
+      <div className="hidden xl:flex items-center mx-2 shrink-1 min-w-0">
+        {activeConnection ? (
+          <div className="flex items-center gap-2 h-7 px-2.5 rounded-[var(--radius-xs)] border border-[var(--border)] bg-[var(--panel)] text-xs shadow-2xs min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--ok)] animate-pulse shrink-0" />
+            <span className={cn(
+              'text-[8.5px] font-mono font-bold px-1.5 py-0.2 rounded-[var(--radius-xs)] border uppercase tracking-wider shrink-0',
+              activeConnection.environment === Environment.PRODUCTION
+                ? 'text-[var(--danger)] bg-[var(--danger)]/10 border-[var(--danger)]/30'
+                : activeConnection.environment === Environment.STAGING
+                  ? 'text-[var(--warn)] bg-[var(--warn)]/10 border-[var(--warn)]/30'
+                  : 'text-[var(--accent)] bg-[var(--accent)]/10 border-[var(--accent)]/30'
+            )}>
+              {activeConnection.environment ? activeConnection.environment.slice(0, 3).toUpperCase() : 'DEV'}
+            </span>
+            <span className="font-semibold text-xs text-[var(--text-h)] truncate max-w-[120px]">
+              {activeConnection.name}
+            </span>
+            <span className="text-[10.5px] font-mono text-[var(--muted)] truncate max-w-[130px]">
+              {activeConnection.host}:{activeConnection.port}
+            </span>
+            {(activeConnection.database || activeConnection.defaultDatabase) && (
+              <span className="text-[10.5px] font-mono text-[var(--muted-2)] truncate max-w-[100px] pl-1.5 border-l border-[var(--border-soft)]">
+                {activeConnection.database || activeConnection.defaultDatabase}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 h-7 px-2 rounded-[var(--radius-xs)] border border-dashed border-[var(--border-soft)] text-[9px] font-mono text-[var(--muted-2)] uppercase tracking-wider">
+            No Session Active
+          </div>
+        )}
+      </div>
 
-      <nav className="flex items-center gap-0">
-        {navGroups.map((group, gi) => (
-          <div key={gi} className="flex items-center">
-            {gi > 0 && <div className="w-px h-5 bg-border/60 mx-2" />}
-            <div className="flex items-center gap-0.5">
-              {group.map((item) => {
+      {/* Central Navigation Menu */}
+      <nav className="flex items-center gap-1">
+        {/* Core Workspace Tabs */}
+        <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-xs)] bg-[var(--surface-2)] border border-[var(--border-soft)]">
+          {primaryNav.map((item) => {
+            const isUnlocked = item.perkId ? unlockedPerks.includes(item.perkId) : true
+            const isLocked = item.perkId !== null && !isUnlocked
+            const perk = item.perkId ? APP_PERKS.find((p) => p.id === item.perkId) : null
+            const requiredLevel = perk?.requiredLevel ?? 0
+            const active = location.pathname === item.path
+            const Icon = item.icon
+
+            return (
+              <Link
+                key={item.path}
+                to={isLocked ? location.pathname : item.path}
+                onClick={(e) => { if (isLocked) e.preventDefault() }}
+                title={isLocked ? `${item.name} — Unlock at Level ${requiredLevel}` : undefined}
+                className={cn(
+                  'flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--radius-xs)] text-xs font-medium transition-all whitespace-nowrap',
+                  active
+                    ? 'bg-[var(--panel)] text-[var(--text-h)] font-semibold border border-[var(--border)] shadow-xs'
+                    : isLocked
+                      ? 'text-[var(--muted-2)]/40 cursor-not-allowed border border-transparent'
+                      : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--panel)]/60 border border-transparent'
+                )}
+              >
+                <Icon className={cn('w-3.5 h-3.5 shrink-0', active ? 'text-[var(--accent)]' : 'opacity-75')} />
+                <span className="hidden md:inline leading-none">{item.name}</span>
+                {isLocked && <Lock className="w-2.5 h-2.5 opacity-50 ml-0.5" />}
+              </Link>
+            )
+          })}
+        </div>
+
+        {/* Secondary Tools Dropdown */}
+        <div className="relative" ref={toolsRef}>
+          <button
+            type="button"
+            onClick={() => setToolsOpen((v) => !v)}
+            className={cn(
+              'flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--radius-xs)] text-xs font-medium transition-all border',
+              isToolActive
+                ? 'bg-[var(--panel)] text-[var(--accent)] border-[var(--border)] shadow-xs font-semibold'
+                : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border-transparent'
+            )}
+            title="Additional database tools"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline leading-none">Tools</span>
+            <ChevronDown className={cn('w-3 h-3 transition-transform duration-150', toolsOpen && 'rotate-180')} />
+          </button>
+
+          {toolsOpen && (
+            <div className="absolute right-0 top-full mt-1 w-48 py-1 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel)] shadow-xl z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+              <div className="px-2.5 py-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--muted-2)] border-b border-[var(--border-soft)] mb-1">
+                Database Utilities
+              </div>
+              {toolItems.map((item) => {
                 const isUnlocked = item.perkId ? unlockedPerks.includes(item.perkId) : true
                 const isLocked = item.perkId !== null && !isUnlocked
                 const perk = item.perkId ? APP_PERKS.find((p) => p.id === item.perkId) : null
                 const requiredLevel = perk?.requiredLevel ?? 0
                 const active = location.pathname === item.path
+                const Icon = item.icon
 
                 return (
                   <Link
                     key={item.path}
                     to={isLocked ? location.pathname : item.path}
-                    onClick={(e) => { if (isLocked) e.preventDefault() }}
+                    onClick={(e) => {
+                      if (isLocked) {
+                        e.preventDefault()
+                      } else {
+                        setToolsOpen(false)
+                      }
+                    }}
+                    title={isLocked ? `${item.name} — Unlock at Level ${requiredLevel}` : undefined}
                     className={cn(
-                      "relative flex items-center justify-center w-9 h-9 transition-all duration-200 rounded-lg group/nav",
+                      'flex items-center justify-between px-3 py-1.5 text-xs transition-colors',
                       active
-                        ? "bg-accent-muted text-accent"
+                        ? 'text-[var(--accent)] font-semibold bg-[var(--surface-hover)]'
                         : isLocked
-                          ? "text-muted-foreground/30 cursor-not-allowed"
-                          : "text-muted-foreground hover:bg-accent-muted hover:text-accent"
+                          ? 'text-[var(--muted-2)]/40 cursor-not-allowed'
+                          : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)]'
                     )}
-                    title={
-                      isLocked
-                        ? `${item.name} — Unlock at Level ${requiredLevel}`
-                        : item.name
-                    }
                   >
-                    <item.icon className={cn(
-                      "w-[16px] h-[16px] transition-transform duration-200",
-                      !isLocked && "group-hover/nav:scale-110",
-                      isLocked && "opacity-40"
-                    )} />
-                    {active && (
-                      <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-5 h-0.5 rounded-full bg-accent" />
+                    <div className="flex items-center gap-2">
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.name}</span>
+                    </div>
+                    {isLocked && (
+                      <span className="text-[9.5px] font-mono opacity-60">Lvl {requiredLevel}</span>
                     )}
-                    <span className={cn(
-                      "absolute top-full mt-1.5 px-2 py-1 rounded-md bg-surface-elevated border border-border text-foreground text-[length:var(--ch-text-11)] font-medium whitespace-nowrap",
-                      "opacity-0 pointer-events-none transition-opacity duration-150 group-hover/nav:opacity-100",
-                      "shadow-lg shadow-black/20 z-50"
-                    )}>
-                      {item.name}
-                    </span>
                   </Link>
                 )
               })}
             </div>
-          </div>
-        ))}
+          )}
+        </div>
+
+        {/* Settings Shortcut */}
+        <Link
+          to="/settings"
+          title="Settings & Themes"
+          aria-label="Settings"
+          className={cn(
+            'p-1.5 rounded-[var(--radius-xs)] border transition-all',
+            location.pathname === '/settings'
+              ? 'bg-[var(--panel)] text-[var(--accent)] border-[var(--border)] shadow-xs'
+              : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border-transparent'
+          )}
+        >
+          <Palette className="w-3.5 h-3.5" />
+        </Link>
       </nav>
-      <div className="flex items-center gap-2">
-        <div className="hidden lg:flex items-center gap-0.5 p-0.5 bg-surface border border-border rounded-lg">
+
+      {/* Right Controls */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {/* Engine Pills */}
+        <div className="hidden 2xl:flex items-center gap-0.5 p-0.5 bg-[var(--surface-2)] border border-[var(--border-soft)] rounded-[var(--radius-xs)]">
           {enginePills.map((type) => {
             const config = getEngineConfig(type)
-            const isActive = activeEngineType === type
+            const isActive = activeConnection?.type === type
             return (
               <span
                 key={type}
                 title={config.label}
                 className={cn(
-                  'px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider select-none transition-all duration-200',
+                  'px-1.5 py-0.5 rounded-[var(--radius-xs)] text-[9px] font-mono font-bold uppercase select-none transition-all',
                   isActive
-                    ? cn(config.bgClass, config.textClass, config.borderClass, 'border')
-                    : 'text-muted-foreground/60'
+                    ? 'bg-[var(--panel)] text-[var(--accent)] border border-[var(--border)] font-semibold shadow-2xs'
+                    : 'text-[var(--muted-2)]'
                 )}
               >
                 {type.toUpperCase()}
@@ -157,29 +269,33 @@ export function AppHeader({ onOpenGamification }: AppHeaderProps) {
           })}
         </div>
 
+        {/* AI Assistant Toggle */}
         <button
           onClick={() => useAssistantStore.getState().setShowAssistant(!showAssistant)}
           className={cn(
-            'p-1.5 rounded-lg transition-all duration-200',
+            'p-1.5 rounded-[var(--radius-xs)] border transition-all',
             showAssistant
-              ? 'bg-accent-muted text-accent'
-              : 'text-muted-foreground hover:bg-accent-muted hover:text-accent'
+              ? 'bg-[var(--accent)]/10 text-[var(--accent)] border-[var(--accent)]/30 shadow-2xs'
+              : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border-transparent'
           )}
           title="AI Assistant (Ctrl+I)"
+          aria-label="AI Assistant"
         >
-          <Sparkles className="w-4 h-4" />
+          <Sparkles className="w-3.5 h-3.5" />
         </button>
 
+        {/* Notifications */}
         <NotificationBell />
 
+        {/* Gamification Level Pill */}
         <div
-          className="flex items-center gap-1.5 cursor-pointer hover:text-accent transition-colors select-none px-2 py-1 rounded-md hover:bg-accent-muted"
+          className="flex items-center gap-1.5 cursor-pointer hover:border-[var(--border)] transition-all select-none px-2 py-1 rounded-[var(--radius-xs)] border border-transparent bg-[var(--surface-2)]"
           onClick={onOpenGamification}
           title={`Level ${level} — ${streak} day streak`}
         >
-          <span className="text-xs font-bold text-foreground/80">Lvl {level}</span>
-          <span className="flex items-center gap-0.5 text-[var(--ch-text-11)] font-bold text-amber-500">
-            <Flame className="w-3 h-3" />
+          <span className="text-[11px] font-mono font-bold text-[var(--text-h)]">Lvl {level}</span>
+          <span className="flex items-center gap-0.5 text-[10px] font-mono font-bold text-amber-500">
+            <Flame className="w-2.5 h-2.5" />
             {streak}
           </span>
         </div>

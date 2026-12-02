@@ -44,35 +44,35 @@ export function DatabaseItem({ conn, dbName, activeConnection, activeDatabaseNam
   }
 
   return (
-    <div className="text-foreground">
+    <div>
       <div
-        className="flex items-center gap-1.5 p-1.5 cursor-pointer hover:bg-muted/80 hover:text-foreground transition-colors rounded-sm group"
+        className="flex items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-[var(--surface-hover)] text-[var(--text)] hover:text-[var(--text-h)] transition-colors rounded-[var(--radius-xs)] group text-xs select-none"
         onClick={toggleExpand}
         onDoubleClick={(e) => { e.stopPropagation(); onSelectDatabase?.(conn, dbName); if (!isExpanded) toggleExpand(); }}
         onContextMenu={(e) => onSchemaContextMenu?.(e, conn, dbName)}
         title={isRedis ? 'Double click to explore keys in this database' : 'Double click to switch to this database'}
       >
-        <ChevronDown className={cn("w-3 h-3 transition-transform", !isExpanded && "-rotate-90")} />
-        <Database className="w-3 h-3 text-blue-400" />
-        <span className="font-mono truncate flex-1">{dbName}</span>
+        <ChevronDown className={cn("w-3.5 h-3.5 text-[var(--muted-2)] transition-transform duration-150 shrink-0", !isExpanded && "-rotate-90")} />
+        <Database className="w-3.5 h-3.5 text-[var(--accent)]/80 group-hover:text-[var(--accent)] shrink-0" />
+        <span className="font-mono text-xs truncate flex-1">{dbName}</span>
         {conn.defaultDatabase === dbName && (
-          <Star className="w-3 h-3 text-amber-400 shrink-0" fill="currentColor" />
+          <Star className="w-3.5 h-3.5 text-amber-500 shrink-0" fill="currentColor" />
         )}
       </div>
       {isExpanded && (
-        <div className="pl-6 ml-1 border-l border-border/50 space-y-0.5">
+        <div className="pl-3 ml-2 border-l border-[var(--border-soft)] space-y-0.5 mt-0.5">
           {items.length === 0 ? (
-            <div className="p-1.5 text-xs text-muted-foreground italic">No keys found</div>
+            <div className="p-1.5 text-xs text-[var(--muted-2)] italic">No keys found</div>
           ) : isRedis ? (
             items.map((ns) => (
               <div
                 key={ns}
-                className="flex items-center gap-1 p-1.5 cursor-pointer hover:bg-muted/80 hover:text-foreground transition-colors rounded-sm"
+                className="flex items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-[var(--surface-hover)] text-[var(--text)] hover:text-[var(--text-h)] transition-colors rounded-[var(--radius-xs)] text-xs"
                 onDoubleClick={(e) => { e.stopPropagation(); onSelectRedisNamespace?.(conn, dbName, ns) }}
                 title="Double click to explore this namespace"
               >
-                <Table2 className="w-3 h-3 text-amber-500 shrink-0" />
-                <span className="font-mono truncate flex-1">{ns}</span>
+                <Table2 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="font-mono text-xs truncate flex-1">{ns}</span>
               </div>
             ))
           ) : (

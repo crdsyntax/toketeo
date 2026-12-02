@@ -1,12 +1,10 @@
-import { X, Shield, Loader2, Database, Globe, Check, AlertTriangle, Terminal, RefreshCw, Server, Cpu, Lock, Key, Eye, EyeOff, Copy, Clock, Minimize2, Maximize2, FolderOpen } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { X, Shield, Loader2, Database, Globe, Check, AlertTriangle, Terminal, RefreshCw, Server, Cpu, Lock, Key, Eye, EyeOff, Clock, Minimize2, Maximize2, FolderOpen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { DatabaseType, Environment, SshAuthType } from '@/types/database'
 import type { Connection, CreateConnectionDto, SshConfig } from '@/types/database'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { connectionService } from '@/services/connection.service'
 import { useDraggablePanel } from '@/hooks/useDraggablePanel'
-import { UnlockPrompt } from '@/components/security/UnlockPrompt'
 
 interface ConnectionModalProps {
   isOpen: boolean
@@ -42,144 +40,28 @@ const INITIAL_FORM: CreateConnectionDto = {
   metadataCacheTtl: 300,
 }
 
-
-const REDACTED = '********'
-
-type SecretField = 'password' | 'ssh_password' | 'ssh_passphrase'
-
 export function ConnectionModal({
   isOpen, onClose, onSave, onTest, editingConnection, isSaving, isTesting, testMessage
-}: ConnectionModalProps) {  const [activeTab, setActiveTab] = useState<'general' | 'ssh' | 'pool'>('general')
+}: ConnectionModalProps) {
+  const [activeTab, setActiveTab] = useState<'general' | 'ssh' | 'pool'>('general')
   const [form, setForm] = useState<CreateConnectionDto>(INITIAL_FORM)
-  const [storePassword, setStorePassword] = useState(true)
   const [showPassword, setShowPassword] = useState(false)
   const [isLoadingConnection, setIsLoadingConnection] = useState(false)
-  const [showUnlockPrompt, setShowUnlockPrompt] = useState(false)
-  const [pendingReveal, setPendingReveal] = useState<'password' | 'ssh_password' | 'ssh_passphrase' | null>(null)
-  const [pendingCopy, setPendingCopy] = useState(false)
   const [showSshPassword, setShowSshPassword] = useState(false)
   const [showSshPassphrase, setShowSshPassphrase] = useState(false)
   const [isMinimized, setIsMinimized] = useState(false)
-  const clipboardClearTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const autoLockTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { pos, handleMouseDown } = useDraggablePanel(320, 60)
-
-  const clearSecretTimers = () => {
-    if (clipboardClearTimer.current) clearTimeout(clipboardClearTimer.current)
-    if (autoLockTimer.current) clearTimeout(autoLockTimer.current)
-    clipboardClearTimer.current = null
-    autoLockTimer.current = null
-  }
-
-
-  const resolveSecret = async (field: SecretField): Promise<string | null> => {
-    if (field === 'password' && form.password !== REDACTED) return form.password ?? null
-    if (field === 'ssh_password' && form.ssh?.password !== REDACTED) return form.ssh?.password ?? null
-    if (field === 'ssh_passphrase' && form.ssh?.passphrase !== REDACTED) return form.ssh?.passphrase ?? null
-    if (!editingConnection) return null
-    return connectionService.revealSecret(editingConnection.id, field)
-  }
-
-
-  const toggleReveal = async (field: SecretField) => {
-    if (field === 'password' && showPassword) return setShowPassword(false)
-    if (field === 'ssh_password' && showSshPassword) return setShowSshPassword(false)
-    if (field === 'ssh_passphrase' && showSshPassphrase) return setShowSshPassphrase(false)
-
-    const unlocked = await connectionService.isSecretsUnlocked()
-    if (!unlocked) {
-      setPendingReveal(field)
-      setPendingCopy(false)
-      setShowUnlockPrompt(true)
-      return
-    }
-    await applyReveal(field)
-  }
-
-  const applyReveal = async (field: SecretField) => {
-    if (!editingConnection) {
-      if (field === 'password') return setShowPassword(true)
-      if (field === 'ssh_password') return setShowSshPassword(true)
-      return setShowSshPassphrase(true)
-    }
-
-    try {
-      const value = await resolveSecret(field)
-      if (value === null) return
-      if (field === 'password') {
-        setForm((prev) => ({ ...prev, password: value }))
-        setShowPassword(true)
-      } else if (field === 'ssh_password') {
-        setForm((prev) => ({ ...prev, ssh: { ...(prev.ssh as SshConfig), password: value } }))
-        setShowSshPassword(true)
-      } else {
-        setForm((prev) => ({ ...prev, ssh: { ...(prev.ssh as SshConfig), passphrase: value } }))
-        setShowSshPassphrase(true)
-      }
-    } catch {
-
-    }
-  }
-
-  const copySecret = async (field: SecretField) => {
-    const unlocked = await connectionService.isSecretsUnlocked()
-    if (!unlocked) {
-      setPendingReveal(field)
-      setPendingCopy(true)
-      setShowUnlockPrompt(true)
-      return
-    }
-    await doCopy(field)
-  }
-
-  const doCopy = async (field: SecretField) => {
-    try {
-      const value = await resolveSecret(field)
-      if (value === null) return
-      await navigator.clipboard.writeText(value)
-
-      clearSecretTimers()
-
-
-      clipboardClearTimer.current = setTimeout(async () => {
-        try {
-          const current = await navigator.clipboard.readText()
-          if (current === value) await navigator.clipboard.writeText('')
-        } catch {
-
-        }
-      }, 40_000)
-
-
-      autoLockTimer.current = setTimeout(async () => {
-        try {
-          await connectionService.lockSecrets()
-          toast('Password reveal blocked for security')
-        } catch {
-
-        }
-      }, 80_000)
-
-      toast.success('Password copied to clipboard')
-    } catch {
-      toast.error('Could not copy password')
-    }
-  }
-
-  useEffect(() => () => clearSecretTimers(), [])
 
   useEffect(() => {
     if (!isOpen) return;
 
     const resetForm = () => {
       setForm(INITIAL_FORM)
-      setStorePassword(true)
       setIsLoadingConnection(false)
       setShowPassword(false)
       setShowSshPassword(false)
       setShowSshPassphrase(false)
       setActiveTab('general')
-      setPendingCopy(false)
     }
 
     if (!editingConnection) {
@@ -202,7 +84,7 @@ export function ConnectionModal({
           host: fullConnection.host,
           port: fullConnection.port,
           user: fullConnection.user,
-          password: fullConnection.password || '',
+          password: '',
           database: fullConnection.database || '',
           authEnabled: fullConnection.authEnabled ?? true,
           authSource: fullConnection.authSource || '',
@@ -218,12 +100,14 @@ export function ConnectionModal({
           metadataCacheTtl: fullConnection.metadataCacheTtl ?? 300,
           ssh: fullConnection.ssh ? {
             ...fullConnection.ssh,
-            authType: fullConnection.ssh.authType || (fullConnection.ssh.privateKey ? SshAuthType.KEY : SshAuthType.PASSWORD)
+            password: '',
+            privateKey: '',
+            passphrase: '',
+            authType: fullConnection.ssh.authType || SshAuthType.PASSWORD
           } : undefined,
         }
 
         setForm(editData)
-        setStorePassword(!!fullConnection.password)
       } catch {
         const editData: CreateConnectionDto = {
           name: editingConnection.name,
@@ -232,7 +116,7 @@ export function ConnectionModal({
           host: editingConnection.host,
           port: editingConnection.port,
           user: editingConnection.user,
-          password: editingConnection.password || '',
+          password: '',
           database: editingConnection.database || '',
           authEnabled: editingConnection.authEnabled ?? true,
           authSource: editingConnection.authSource || '',
@@ -248,12 +132,14 @@ export function ConnectionModal({
           metadataCacheTtl: editingConnection.metadataCacheTtl ?? 300,
           ssh: editingConnection.ssh ? {
             ...editingConnection.ssh,
-            authType: editingConnection.ssh.authType || (editingConnection.ssh.privateKey ? SshAuthType.KEY : SshAuthType.PASSWORD)
+            password: '',
+            privateKey: '',
+            passphrase: '',
+            authType: editingConnection.ssh.authType || SshAuthType.PASSWORD
           } : undefined,
         }
 
         setForm(editData)
-        setStorePassword(false)
       } finally {
         if (!cancelled) {
           setIsLoadingConnection(false)
@@ -290,24 +176,24 @@ export function ConnectionModal({
   if (isMinimized) {
     return (
       <div className="fixed z-[210]" style={{ left: pos.x, top: pos.y }} onMouseDown={handleMouseDown}>
-        <div className="bg-muted border border-border rounded-lg shadow-2xl p-3 flex items-center gap-3 min-w-[220px]" data-drag-handle>
-          <Database className="w-4 h-4 text-primary shrink-0" />
+        <div className="bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] shadow-2xl p-3 flex items-center gap-3 min-w-[220px]" data-drag-handle>
+          <Database className="w-4 h-4 text-[var(--accent)] shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold text-foreground truncate">
+            <p className="text-xs font-semibold text-foreground truncate">
               {editingConnection ? 'Edit Connection' : 'New Connection'}
             </p>
-            <p className="text-[var(--ch-text-10)] text-muted-foreground truncate">{form.name || 'Unnamed'}</p>
+            <p className="text-[11px] text-[var(--muted)] truncate">{form.name || 'Unnamed'}</p>
           </div>
           <button
             onClick={() => setIsMinimized(false)}
-            className="p-1 hover:bg-background rounded shrink-0"
+            className="p-1 hover:bg-[var(--surface-hover)] rounded-[var(--radius-xs)] shrink-0 text-[var(--muted)] hover:text-foreground"
             title="Expand"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-background rounded shrink-0"
+            className="p-1 hover:bg-[var(--surface-hover)] rounded-[var(--radius-xs)] shrink-0 text-[var(--muted)] hover:text-foreground"
             title="Close"
           >
             <X className="w-3.5 h-3.5" />
@@ -318,42 +204,43 @@ export function ConnectionModal({
   }
 
   return (
-    <div className="fixed z-50 w-[560px]" style={{ left: pos.x, top: pos.y }} onMouseDown={handleMouseDown}>
-      <div className="bg-muted border border-border shadow-2xl rounded-xl overflow-hidden flex flex-col max-h-[80vh]">
+    <div className="fixed z-50 w-[580px] max-w-[95vw]" style={{ left: pos.x, top: pos.y }} onMouseDown={handleMouseDown}>
+      <div className="bg-[var(--panel)] border border-[var(--border)] shadow-2xl rounded-[var(--radius)] overflow-hidden flex flex-col max-h-[85vh]">
 
-
-        <div className="p-4 border-b border-border flex items-center justify-between bg-background cursor-grab active:cursor-grabbing" data-drag-handle>
+        <div className="p-4 border-b border-[var(--border-soft)] flex items-center justify-between bg-[var(--panel-2)] cursor-grab active:cursor-grabbing" data-drag-handle>
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <Database className="w-4 h-4 text-primary" />
+            <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--surface-active)] border border-[var(--border-soft)] flex items-center justify-center">
+              <Database className="w-4 h-4 text-[var(--accent)]" />
             </div>
             <div>
-              <h2 className="text-sm font-bold tracking-tight text-foreground uppercase">
-                {editingConnection ? 'Edit Connection' : 'New Connection'}
+              <h2 className="text-sm font-semibold tracking-tight text-foreground">
+                {editingConnection ? `Edit ${editingConnection.name}` : 'New Connection'}
               </h2>
-              <p className="text-[var(--ch-text-9)] text-muted-foreground font-bold uppercase tracking-widest">Database Configuration</p>
+              <p className="text-xs text-[var(--muted)]">
+                {editingConnection ? 'Credentials left blank keep their stored values.' : 'Configure database connection settings'}
+              </p>
             </div>
           </div>
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center gap-1">
             <button
               onClick={() => setIsMinimized(true)}
-              className="p-1.5 hover:bg-primary/10 text-muted-foreground hover:text-primary transition-all"
+              className="p-1.5 hover:bg-[var(--surface-hover)] text-[var(--muted)] hover:text-foreground rounded-[var(--radius-xs)] transition-colors"
               title="Minimize"
             >
               <Minimize2 className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 hover:bg-primary/10 text-muted-foreground hover:text-primary transition-all"
+              className="p-1.5 hover:bg-[var(--surface-hover)] text-[var(--muted)] hover:text-foreground rounded-[var(--radius-xs)] transition-colors"
+              title="Close"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-
-        <div className="px-4 py-3 bg-background border-b border-border">
-          <div className="flex gap-2">
+        <div className="px-4 py-2.5 bg-[var(--panel-2)] border-b border-[var(--border-soft)]">
+          <div className="flex gap-1.5">
             {[
               { id: 'general', label: 'General', icon: Cpu },
               ...(form.type !== DatabaseType.REDIS ? [
@@ -365,70 +252,69 @@ export function ConnectionModal({
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as 'general' | 'ssh' | 'pool')}
                 className={cn(
-                  "flex items-center gap-2 px-4 py-2 text-[var(--ch-text-10)] font-bold uppercase tracking-widest border transition-all",
+                  "flex items-center gap-2 px-3 py-1.5 text-xs rounded-[var(--radius-sm)] border transition-all",
                   activeTab === tab.id
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-primary"
+                    ? "bg-[var(--surface-active)] text-[var(--text-h)] border-[var(--border-soft)] font-semibold shadow-sm"
+                    : "border-transparent text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-foreground"
                 )}
               >
                 <tab.icon className="w-3.5 h-3.5" />
                 {tab.label}
-                {tab.id === 'ssh' && form.ssh && <span className="w-1.5 h-1.5 bg-blue-400 rounded-full"></span>}
+                {tab.id === 'ssh' && form.ssh && <span className="w-1.5 h-1.5 bg-[var(--accent)] rounded-full"></span>}
               </button>
             ))}
           </div>
         </div>
 
-
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8 scrollbar-thin">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6 scrollbar-thin">
           {isLoadingConnection ? (
-            <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.2em] text-muted-foreground">
+            <div className="flex h-32 items-center justify-center text-xs uppercase tracking-wider text-[var(--muted)]">
               Loading connection data...
             </div>
           ) : activeTab === 'general' ? (
-            <div className="space-y-6 animate-in slide-in-from-left-2 duration-300">
-              <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Display Name</label>
+            <div className="space-y-5 animate-in slide-in-from-left-2 duration-200">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Display Name</label>
                   <input
-                    className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all placeholder:text-muted-foreground/30"
+                    className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all placeholder:text-[var(--muted-2)]"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="e.g. Production Cluster"
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Environment</label>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Environment</label>
                   <select
-                    className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all cursor-pointer appearance-none"
+                    className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all cursor-pointer"
                     value={form.environment}
                     onChange={(e) => setForm({ ...form, environment: e.target.value as Environment })}
                   >
                     {Object.values(Environment).map(env => (
-                      <option key={env} value={env} className="bg-secondary text-foreground">{env.toUpperCase()}</option>
+                      <option key={env} value={env} className="bg-[var(--panel)] text-[var(--text-h)]">{env}</option>
                     ))}
                   </select>
                 </div>
               </div>
 
-              <div className="flex items-center space-x-2 p-3 border border-border bg-muted/20">
+              <div className="flex items-center space-x-2.5 p-3 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel-2)]">
                 <input
                   type="checkbox"
                   id="readonly-toggle"
                   checked={form.readOnly}
                   onChange={(e) => setForm({ ...form, readOnly: e.target.checked })}
-                  className="w-3.5 h-3.5 accent-primary cursor-pointer"
+                  className="w-4 h-4 accent-[var(--accent)] rounded cursor-pointer"
                 />
                 <label
                   htmlFor="readonly-toggle"
-                  className="text-xs font-bold uppercase tracking-widest text-muted-foreground cursor-pointer select-none"
+                  className="text-xs font-medium text-[var(--text-h)] cursor-pointer select-none"
                 >
                   Read-Only Mode
                 </label>
               </div>
 
-              <div className="space-y-3">
-                <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Database Engine</label>
+              <div className="space-y-2">
+                <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Database Engine</label>
                 <div className="grid grid-cols-5 gap-2">
                   {[
                     { id: DatabaseType.MARIADB, label: 'MySQL' },
@@ -439,6 +325,7 @@ export function ConnectionModal({
                   ].map((engine) => (
                     <button
                       key={engine.id}
+                      type="button"
                       onClick={() => {
                         const defaultPort =
                           engine.id === DatabaseType.POSTGRES ? 5432 :
@@ -448,10 +335,10 @@ export function ConnectionModal({
                         setForm({ ...form, type: engine.id as DatabaseType, port: defaultPort })
                       }}
                       className={cn(
-                        "py-2 border text-[var(--ch-text-9)] font-bold uppercase tracking-widest transition-all",
+                        "h-9 px-3 rounded-[var(--radius-sm)] border text-xs font-medium transition-all flex items-center justify-center font-display",
                         form.type === engine.id
-                          ? "bg-primary/10 border-primary text-primary"
-                          : "bg-background border-border text-muted-foreground hover:border-primary/50"
+                          ? "bg-[var(--surface-active)] text-[var(--accent)] border-[var(--accent)] font-semibold shadow-sm"
+                          : "bg-[var(--panel)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
                       )}
                     >
                       {engine.label}
@@ -461,23 +348,23 @@ export function ConnectionModal({
               </div>
 
               <div className="grid grid-cols-4 gap-4">
-                <div className="col-span-3 space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Host / URI</label>
+                <div className="col-span-3 space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Host / URI</label>
                   <div className="relative">
-                    <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/50" />
+                    <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--muted)]" />
                     <input
-                      className="w-full bg-background border border-border pl-10 pr-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-9 pr-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all placeholder:text-[var(--muted-2)]"
                       value={form.host}
                       onChange={(e) => setForm({ ...form, host: e.target.value })}
                       placeholder="localhost"
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Port</label>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Port</label>
                   <input
                     type="number"
-                    className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all"
+                    className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                     value={form.port}
                     onChange={(e) => setForm({ ...form, port: parseInt(e.target.value) || 0 })}
                   />
@@ -486,72 +373,44 @@ export function ConnectionModal({
 
               <div className="grid grid-cols-2 gap-4">
                 {form.type !== DatabaseType.REDIS && (
-                <div className="space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Username</label>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Username</label>
                   <input
-                    className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all"
+                    className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all placeholder:text-[var(--muted-2)]"
                     value={form.user}
                     onChange={(e) => setForm({ ...form, user: e.target.value })}
                     placeholder="root"
                   />
                 </div>
                 )}
-                <div className="space-y-2">
-                  <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Password {form.type === DatabaseType.REDIS ? '(optional)' : ''}</label>
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Password {form.type === DatabaseType.REDIS ? '(optional)' : ''}</label>
                   <div className="relative">
-                    <Shield className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/50" />
+                    <Shield className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--muted)]" />
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      className={cn(
-                        "w-full bg-background border border-border pl-10 pr-10 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all",
-                        !storePassword && editingConnection ? 'opacity-60 cursor-not-allowed' : ''
-                      )}
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-9 pr-9 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all placeholder:text-[var(--muted-2)]"
                       value={form.password}
                       onChange={(e) => setForm({ ...form, password: e.target.value })}
-                      placeholder={editingConnection ? '••••••••' : '••••••••'}
-                      disabled={!storePassword && !!editingConnection}
+                      placeholder={editingConnection ? 'Leave blank to keep stored' : '••••••••'}
                     />
                     <button
                       type="button"
-                      onClick={() => toggleReveal('password')}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-foreground"
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => copySecret('password')}
-                      title="Copy password"
-                      className="absolute right-10 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                    >
-                      <Copy className="w-4 h-4" />
+                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     </button>
                   </div>
-                  {editingConnection && (
-                    <label className="inline-flex items-center gap-2 text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-border bg-background text-primary focus:ring-primary"
-                        checked={storePassword}
-                        onChange={(e) => {
-                          setStorePassword(e.target.checked)
-                          if (!e.target.checked) {
-                            setForm((prev) => ({ ...prev, password: '' }))
-                          }
-                        }}
-                      />
-                      Save password
-                    </label>
-                  )}
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">{form.type === DatabaseType.REDIS ? 'Database (0-15)' : 'Default Schema'}</label>
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">{form.type === DatabaseType.REDIS ? 'Database (0-15)' : 'Default Schema'}</label>
                 <div className="relative">
-                  <Server className="absolute left-3.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/50" />
+                  <Server className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--muted)]" />
                   <input
-                    className="w-full bg-background border border-border pl-10 pr-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none transition-all"
+                    className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-9 pr-3 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all placeholder:text-[var(--muted-2)]"
                     value={form.database}
                     onChange={(e) => setForm({ ...form, database: e.target.value })}
                     placeholder={form.type === DatabaseType.REDIS ? '0' : 'database_name'}
@@ -560,67 +419,69 @@ export function ConnectionModal({
               </div>
 
               {form.type !== DatabaseType.REDIS && (
-              <div className="flex items-center justify-between p-4 bg-background border border-border">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-primary/5 border border-primary/10 flex items-center justify-center text-primary">
-                    <Shield className="w-5 h-5" />
+              <div className="flex items-center justify-between p-3.5 rounded-[var(--radius-sm)] bg-[var(--panel-2)] border border-[var(--border-soft)]">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--surface-active)] border border-[var(--border-soft)] flex items-center justify-center text-[var(--accent)]">
+                    <Shield className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-foreground uppercase tracking-widest">SSL / TLS</h4>
-                    <p className="text-[var(--ch-text-10)] text-muted-foreground uppercase tracking-tight">Encrypt database connection</p>
+                    <h4 className="text-xs font-semibold text-foreground">SSL / TLS</h4>
+                    <p className="text-[11px] text-[var(--muted)]">Encrypt database connection transport</p>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setForm({ ...form, ssl: form.ssl === 'true' ? 'false' : 'true' })}
                   className={cn(
-                    "w-12 h-6 transition-all relative border p-1",
-                    form.ssl === 'true' ? "bg-primary border-primary" : "bg-muted border-border"
+                    "w-11 h-6 transition-all relative rounded-full p-0.5 border",
+                    form.ssl === 'true' ? "bg-[var(--accent)] border-[var(--accent)]" : "bg-[var(--surface-active)] border-[var(--border-soft)]"
                   )}
                 >
                   <div className={cn(
-                    "w-3.5 h-3.5 transition-all",
-                    form.ssl === 'true' ? "translate-x-6 bg-background" : "translate-x-0 bg-muted-foreground"
+                    "w-4 h-4 rounded-full transition-all",
+                    form.ssl === 'true' ? "translate-x-5 bg-white" : "translate-x-0.5 bg-[var(--muted)]"
                   )} />
                 </button>
               </div>
               )}
 
               {form.type === DatabaseType.MONGODB && (
-                <div className="p-4 border border-primary/20 bg-primary/5 space-y-4 animate-in fade-in duration-300">
-                  <h4 className="text-[var(--ch-text-9)] font-bold uppercase tracking-[0.3em] text-primary flex items-center gap-2">
-                    <Database className="w-3 h-3" />
-                    MongoDB Advanced
+                <div className="p-4 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel-2)] space-y-4 animate-in fade-in duration-200">
+                  <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] flex items-center gap-2">
+                    <Database className="w-3.5 h-3.5" />
+                    MongoDB Advanced Options
                   </h4>
 
-                  <div className="flex items-center justify-between p-3 bg-background border border-border">
+                  <div className="flex items-center justify-between p-3 rounded-[var(--radius-sm)] bg-[var(--panel)] border border-[var(--border-soft)]">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-primary/5 border border-primary/10 flex items-center justify-center text-primary">
+                      <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--surface-active)] border border-[var(--border-soft)] flex items-center justify-center text-[var(--accent)]">
                         <Lock className="w-4 h-4" />
                       </div>
                       <div>
-                        <h4 className="text-[var(--ch-text-10)] font-bold text-foreground uppercase tracking-widest">Authentication Required</h4>
-                        <p className="text-[var(--ch-text-9)] text-muted-foreground uppercase tracking-tight">Requires username &amp; password</p>
+                        <h4 className="text-xs font-semibold text-foreground">Authentication Required</h4>
+                        <p className="text-[11px] text-[var(--muted)]">Requires username &amp; password credentials</p>
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setForm({ ...form, authEnabled: !form.authEnabled, password: !form.authEnabled ? '' : form.password })}
                       className={cn(
-                        "w-10 h-5 transition-all relative border p-0.5",
-                        form.authEnabled ? "bg-primary border-primary" : "bg-muted border-border"
+                        "w-11 h-6 transition-all relative rounded-full p-0.5 border",
+                        form.authEnabled ? "bg-[var(--accent)] border-[var(--accent)]" : "bg-[var(--surface-active)] border-[var(--border-soft)]"
                       )}
                     >
                       <div className={cn(
-                        "w-3.5 h-3.5 transition-all",
-                        form.authEnabled ? "translate-x-5 bg-background" : "translate-x-0 bg-muted-foreground"
+                        "w-4 h-4 rounded-full transition-all",
+                        form.authEnabled ? "translate-x-5 bg-white" : "translate-x-0.5 bg-[var(--muted)]"
                       )} />
                     </button>
                   </div>
 
                   {!form.authEnabled && (
-                    <div className="flex items-center gap-2 p-3 bg-amber-500/5 border border-amber-500/20 text-amber-500 animate-in fade-in duration-200">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <p className="text-[var(--ch-text-10)] font-bold uppercase tracking-wider">
-                        Username and password will not be stored for this connection
+                    <div className="flex items-center gap-2 p-3 rounded-[var(--radius-sm)] bg-amber-500/10 border border-amber-500/30 text-amber-300 animate-in fade-in duration-200">
+                      <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+                      <p className="text-xs font-medium">
+                        Username and password will not be stored for this connection.
                       </p>
                     </div>
                   )}
@@ -628,42 +489,43 @@ export function ConnectionModal({
                   <div className={cn("space-y-4", !form.authEnabled && "opacity-40 pointer-events-none")}>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Auth Source</label>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Auth Source</label>
                         <input
-                          className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                          className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                           value={form.authSource}
                           onChange={(e) => setForm({ ...form, authSource: e.target.value })}
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Replica Set</label>
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Replica Set</label>
                         <input
-                          className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                          className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                           value={form.replicaSet}
                           onChange={(e) => setForm({ ...form, replicaSet: e.target.value })}
                         />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between p-3 bg-background border border-border">
+                    <div className="flex items-center justify-between p-3 rounded-[var(--radius-sm)] bg-[var(--panel)] border border-[var(--border-soft)]">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-primary/5 border border-primary/10 flex items-center justify-center text-primary">
+                        <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--surface-active)] border border-[var(--border-soft)] flex items-center justify-center text-[var(--accent)]">
                           <Globe className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-[var(--ch-text-10)] font-bold text-foreground uppercase tracking-widest">Direct Connection</h4>
-                          <p className="text-[var(--ch-text-9)] text-muted-foreground uppercase tracking-tight">Force single node connection</p>
+                          <h4 className="text-xs font-semibold text-foreground">Direct Connection</h4>
+                          <p className="text-[11px] text-[var(--muted)]">Force single node connection</p>
                         </div>
                       </div>
                       <button
+                        type="button"
                         onClick={() => setForm({ ...form, directConnection: !form.directConnection })}
                         className={cn(
-                          "w-10 h-5 transition-all relative border p-0.5",
-                          form.directConnection ? "bg-primary border-primary" : "bg-muted border-border"
+                          "w-11 h-6 transition-all relative rounded-full p-0.5 border",
+                          form.directConnection ? "bg-[var(--accent)] border-[var(--accent)]" : "bg-[var(--surface-active)] border-[var(--border-soft)]"
                         )}
                       >
                         <div className={cn(
-                          "w-3.5 h-3.5 transition-all",
-                          form.directConnection ? "translate-x-5 bg-background" : "translate-x-0 bg-muted-foreground"
+                          "w-4 h-4 rounded-full transition-all",
+                          form.directConnection ? "translate-x-5 bg-white" : "translate-x-0.5 bg-[var(--muted)]"
                         )} />
                       </button>
                     </div>
@@ -672,29 +534,29 @@ export function ConnectionModal({
               )}
             </div>
           ) : activeTab === 'pool' ? (
-            <div className="space-y-6 animate-in slide-in-from-bottom-2 duration-300">
-              <div className="p-4 border border-primary/20 bg-primary/5 space-y-6">
-                <h4 className="text-[var(--ch-text-9)] font-bold uppercase tracking-[0.3em] text-primary flex items-center gap-2">
-                  <Server className="w-3 h-3" />
+            <div className="space-y-5 animate-in slide-in-from-bottom-2 duration-200">
+              <div className="p-4 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel-2)] space-y-4">
+                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] flex items-center gap-2">
+                  <Server className="w-3.5 h-3.5" />
                   Connection Pool
                 </h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Max Pool Size</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Max Pool Size</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.maxPoolSize ?? 2}
                       onChange={(e) => setForm({ ...form, maxPoolSize: parseInt(e.target.value) || 0 })}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Acquire Timeout (s)</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Acquire Timeout (s)</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.acquireTimeout ?? 5}
                       onChange={(e) => setForm({ ...form, acquireTimeout: parseInt(e.target.value) || 0 })}
                     />
@@ -702,28 +564,28 @@ export function ConnectionModal({
                 </div>
               </div>
 
-              <div className="p-4 border border-border bg-muted/20 space-y-6">
-                <h4 className="text-[var(--ch-text-9)] font-bold uppercase tracking-[0.3em] text-muted-foreground flex items-center gap-2">
-                  <Clock className="w-3 h-3" />
+              <div className="p-4 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel-2)] space-y-4">
+                <h4 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)] flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5" />
                   Timeouts &amp; TTL
                 </h4>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Idle Timeout (s)</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Idle Timeout (s)</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.idleTimeout ?? 600}
                       onChange={(e) => setForm({ ...form, idleTimeout: parseInt(e.target.value) || 0 })}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Max Lifetime (s)</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Max Lifetime (s)</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.maxLifetime ?? 28800}
                       onChange={(e) => setForm({ ...form, maxLifetime: parseInt(e.target.value) || 0 })}
                     />
@@ -731,21 +593,21 @@ export function ConnectionModal({
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Keep Alive (s)</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Keep Alive (s)</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.keepAlive ?? 0}
                       onChange={(e) => setForm({ ...form, keepAlive: parseInt(e.target.value) || 0 })}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[var(--ch-text-9)] font-bold uppercase tracking-widest text-muted-foreground/70">Metadata Cache TTL (s)</label>
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Metadata Cache TTL (s)</label>
                     <input
                       type="number"
                       min="0"
-                      className="w-full bg-background border border-border px-3 py-2 text-[var(--ch-text-11)] font-mono focus:border-primary focus:outline-none"
+                      className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                       value={form.metadataCacheTtl ?? 300}
                       onChange={(e) => setForm({ ...form, metadataCacheTtl: parseInt(e.target.value) || 0 })}
                     />
@@ -754,56 +616,57 @@ export function ConnectionModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-6 animate-in slide-in-from-right-2 duration-300">
-              <div className="flex items-center justify-between p-4 bg-background border border-border">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 bg-primary/5 border border-primary/10 flex items-center justify-center text-primary">
-                    <Terminal className="w-5 h-5" />
+            <div className="space-y-5 animate-in slide-in-from-right-2 duration-200">
+              <div className="flex items-center justify-between p-3.5 rounded-[var(--radius-sm)] bg-[var(--panel-2)] border border-[var(--border-soft)]">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-[var(--radius-sm)] bg-[var(--surface-active)] border border-[var(--border-soft)] flex items-center justify-center text-[var(--accent)]">
+                    <Terminal className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-bold text-foreground uppercase tracking-widest">Enable SSH Tunnel</h4>
-                    <p className="text-[var(--ch-text-10)] text-muted-foreground uppercase tracking-tight">Secure bastion host access</p>
+                    <h4 className="text-xs font-semibold text-foreground">Enable SSH Tunnel</h4>
+                    <p className="text-[11px] text-[var(--muted)]">Secure bastion host access</p>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={() => toggleSsh(!form.ssh)}
                   className={cn(
-                    "w-12 h-6 transition-all relative border p-1",
-                    form.ssh ? "bg-primary border-primary" : "bg-muted border-border"
+                    "w-11 h-6 transition-all relative rounded-full p-0.5 border",
+                    form.ssh ? "bg-[var(--accent)] border-[var(--accent)]" : "bg-[var(--surface-active)] border-[var(--border-soft)]"
                   )}
                 >
                   <div className={cn(
-                    "w-3.5 h-3.5 transition-all",
-                    form.ssh ? "translate-x-6 bg-background" : "translate-x-0 bg-muted-foreground"
+                    "w-4 h-4 rounded-full transition-all",
+                    form.ssh ? "translate-x-5 bg-white" : "translate-x-0.5 bg-[var(--muted)]"
                   )} />
                 </button>
               </div>
 
               {form.ssh && (
-                <div className="space-y-6 animate-in slide-in-from-bottom-2 duration-300">
+                <div className="space-y-5 animate-in slide-in-from-bottom-2 duration-200">
                   <div className="grid grid-cols-4 gap-4">
-                    <div className="col-span-3 space-y-2">
-                      <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">SSH Host</label>
+                    <div className="col-span-3 space-y-1.5">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">SSH Host</label>
                       <input
-                        className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                        className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                         value={form.ssh.host}
                         onChange={(e) => updateSsh({ host: e.target.value })}
                         placeholder="jump.example.com"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">SSH Port</label>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">SSH Port</label>
                       <input
                         type="number"
-                        className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                        className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                         value={form.ssh.port}
                         onChange={(e) => updateSsh({ port: parseInt(e.target.value) || 22 })}
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Authentication Method</label>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Authentication Method</label>
                     <div className="flex gap-2">
                       {[
                         { id: SshAuthType.PASSWORD, label: 'Password', icon: Lock },
@@ -811,15 +674,16 @@ export function ConnectionModal({
                       ].map((auth) => (
                         <button
                           key={auth.id}
+                          type="button"
                           onClick={() => updateSsh({ authType: auth.id })}
                           className={cn(
-                            "flex-1 flex items-center justify-center gap-2 py-2 border text-[var(--ch-text-9)] font-bold uppercase tracking-widest transition-all",
+                            "flex-1 flex items-center justify-center gap-2 h-9 rounded-[var(--radius-sm)] border text-xs font-medium transition-all font-display",
                             form.ssh?.authType === auth.id
-                              ? "bg-primary/10 border-primary text-primary"
-                              : "bg-background border-border text-muted-foreground hover:border-primary/50"
+                              ? "bg-[var(--surface-active)] text-[var(--accent)] border-[var(--accent)] font-semibold shadow-sm"
+                              : "bg-[var(--panel)] border-[var(--border)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
                           )}
                         >
-                          <auth.icon className="w-3 h-3" />
+                          <auth.icon className="w-3.5 h-3.5" />
                           {auth.label}
                         </button>
                       ))}
@@ -827,67 +691,51 @@ export function ConnectionModal({
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">SSH User</label>
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">SSH User</label>
                       <input
-                        className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                        className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                         value={form.ssh.user}
                         onChange={(e) => updateSsh({ user: e.target.value })}
                       />
                     </div>
                     {form.ssh.authType === SshAuthType.PASSWORD ? (
-                      <div className="space-y-2 animate-in fade-in duration-300">
-                        <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">SSH Password</label>
+                      <div className="space-y-1.5 animate-in fade-in duration-200">
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">SSH Password</label>
                         <div className="relative">
                           <input
                             type={showSshPassword ? 'text' : 'password'}
-                            className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                            className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-3 pr-9 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                             value={form.ssh.password || ''}
                             onChange={(e) => updateSsh({ password: e.target.value })}
-                            placeholder="••••••••"
+                            placeholder={editingConnection ? 'Leave blank to keep stored' : '••••••••'}
                           />
                           <button
                             type="button"
-                            onClick={() => toggleReveal('ssh_password')}
-                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                            onClick={() => setShowSshPassword((prev) => !prev)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-foreground"
                           >
-                            {showSshPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => copySecret('ssh_password')}
-                            title="Copy SSH password"
-                            className="absolute right-10 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                          >
-                            <Copy className="w-4 h-4" />
+                            {showSshPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2 animate-in fade-in duration-300">
-                        <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Passphrase (required for encrypted keys)</label>
+                      <div className="space-y-1.5 animate-in fade-in duration-200">
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Passphrase (optional)</label>
                         <div className="relative">
                           <input
                             type={showSshPassphrase ? 'text' : 'password'}
-                            className="w-full bg-background border border-border px-4 py-2.5 text-xs font-mono focus:border-primary focus:outline-none"
+                            className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-3 pr-9 text-xs text-[var(--text-h)] font-mono focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 transition-all"
                             value={form.ssh.passphrase || ''}
                             onChange={(e) => updateSsh({ passphrase: e.target.value })}
-                            placeholder="••••••••"
+                            placeholder={editingConnection ? 'Leave blank to keep stored' : '••••••••'}
                           />
                           <button
                             type="button"
-                            onClick={() => toggleReveal('ssh_passphrase')}
-                            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
+                            onClick={() => setShowSshPassphrase((prev) => !prev)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--muted)] hover:text-foreground"
                           >
-                            {showSshPassphrase ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => copySecret('ssh_passphrase')}
-                            title="Copy passphrase"
-                            className="absolute right-10 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-primary"
-                          >
-                            <Copy className="w-4 h-4" />
+                            {showSshPassphrase ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
                         </div>
                       </div>
@@ -895,16 +743,16 @@ export function ConnectionModal({
                   </div>
 
                   {form.ssh.authType === SshAuthType.KEY && (
-                    <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
-                      <div className="flex items-center gap-1">
-                        <label className="text-[var(--ch-text-10)] font-bold uppercase tracking-[0.2em] text-muted-foreground">Private Key</label>
-                        <div className="flex items-center gap-0.5 ml-2 bg-muted/30 p-0.5 rounded border border-border/40">
+                    <div className="space-y-2 animate-in slide-in-from-top-2 duration-200">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Private Key</label>
+                        <div className="flex items-center gap-1 bg-[var(--panel-2)] p-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)]">
                           <button
                             type="button"
                             onClick={() => updateSsh({ keyPath: undefined })}
                             className={cn(
-                              'px-2 py-0.5 text-[var(--ch-text-9)] font-medium rounded-sm transition-colors',
-                              !form.ssh.keyPath ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground',
+                              'px-2 py-0.5 text-[11px] font-medium rounded-[var(--radius-xs)] transition-colors',
+                              !form.ssh.keyPath ? 'bg-[var(--surface-active)] text-[var(--text-h)]' : 'text-[var(--muted)] hover:text-foreground',
                             )}
                           >
                             Paste
@@ -913,8 +761,8 @@ export function ConnectionModal({
                             type="button"
                             onClick={() => updateSsh({ privateKey: undefined })}
                             className={cn(
-                              'px-2 py-0.5 text-[var(--ch-text-9)] font-medium rounded-sm transition-colors',
-                              form.ssh.keyPath ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground hover:text-foreground',
+                              'px-2 py-0.5 text-[11px] font-medium rounded-[var(--radius-xs)] transition-colors',
+                              form.ssh.keyPath ? 'bg-[var(--surface-active)] text-[var(--text-h)]' : 'text-[var(--muted)] hover:text-foreground',
                             )}
                           >
                             File Path
@@ -923,20 +771,20 @@ export function ConnectionModal({
                       </div>
                       {!form.ssh.keyPath ? (
                         <textarea
-                          className="w-full bg-background border border-border px-4 py-3 text-[var(--ch-text-11)] font-mono h-32 focus:border-primary focus:outline-none resize-none leading-relaxed"
+                          className="w-full bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] p-3 text-xs font-mono text-[var(--text-h)] h-28 focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 resize-none leading-relaxed"
                           value={form.ssh.privateKey || ''}
                           onChange={(e) => updateSsh({ privateKey: e.target.value })}
-                          placeholder="-----BEGIN RSA PRIVATE KEY-----"
+                          placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
                         />
                       ) : (
-                        <div className="flex items-center gap-2 bg-background border border-border px-4 py-2.5">
-                          <FolderOpen className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <div className="flex items-center gap-2 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 h-9">
+                          <FolderOpen className="w-4 h-4 text-[var(--muted)] shrink-0" />
                           <input
                             type="text"
-                            className="flex-1 bg-transparent text-xs font-mono text-foreground focus:outline-none placeholder:text-muted-foreground"
+                            className="flex-1 bg-transparent text-xs font-mono text-[var(--text-h)] focus:outline-none placeholder:text-[var(--muted-2)]"
                             value={form.ssh.keyPath}
                             onChange={(e) => updateSsh({ keyPath: e.target.value })}
-                            placeholder="C:\Users\you\.ssh\id_rsa"
+                            placeholder="/home/user/.ssh/id_ed25519"
                           />
                         </div>
                       )}
@@ -947,10 +795,15 @@ export function ConnectionModal({
             </div>
           )}
         </div>
-        <div className="p-4 bg-background border-t border-border flex items-center justify-between gap-4">
+
+        <div className="p-4 bg-[var(--panel-2)] border-t border-[var(--border-soft)] flex items-center justify-between gap-4">
           <button
+            type="button"
             onClick={() => {
               const payload = { ...form };
+              if (editingConnection?.id) {
+                (payload as CreateConnectionDto & { id?: string }).id = editingConnection.id;
+              }
               if (payload.ssh) {
                 const cleanedSsh = { ...payload.ssh } as Record<string, unknown>;
                 delete cleanedSsh.authMethod;
@@ -959,26 +812,28 @@ export function ConnectionModal({
               onTest(payload);
             }}
             disabled={isTesting}
-            className="flex items-center gap-2 px-4 py-2 text-[var(--ch-text-10)] font-bold text-muted-foreground hover:text-primary transition-all uppercase tracking-widest disabled:opacity-50"
+            className="h-9 px-3.5 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel)] text-xs font-medium text-[var(--muted)] hover:text-foreground transition-all flex items-center gap-2 disabled:opacity-50"
           >
             {isTesting ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
             ) : (
               <RefreshCw className="w-3.5 h-3.5" />
             )}
-            Test
+            Test Connection
           </button>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={onClose}
-              className="px-4 py-2 text-[var(--ch-text-10)] font-bold text-muted-foreground hover:text-foreground transition-colors uppercase tracking-widest"
+              className="h-9 px-4 rounded-[var(--radius-sm)] border border-[var(--border-soft)] bg-[var(--panel)] text-xs font-medium text-foreground hover:bg-[var(--surface-hover)] transition-colors"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={() => {
-                const payload = { ...form, password: form.authEnabled === false ? '' : (storePassword ? form.password : '') };
+                const payload = { ...form, password: form.authEnabled === false ? '' : form.password };
                 if (payload.ssh) {
                   const cleanedSsh = { ...payload.ssh } as Record<string, unknown>;
                   delete cleanedSsh.authMethod;
@@ -992,7 +847,7 @@ export function ConnectionModal({
                 onSave(payload);
               }}
               disabled={isSaving}
-              className="flex items-center gap-2 bg-primary text-primary-foreground px-6 py-2 text-[var(--ch-text-10)] font-bold uppercase tracking-widest hover:brightness-110 transition-all disabled:opacity-50"
+              className="h-9 px-5 rounded-[var(--radius-sm)] font-semibold text-xs text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] shadow-[0_4px_14px_-2px_rgba(21,112,239,0.4)] hover:shadow-[0_6px_16px_-2px_rgba(21,112,239,0.5)] font-display transition-all flex items-center gap-2 disabled:opacity-50"
             >
               {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {editingConnection ? 'Save Changes' : 'Create Connection'}
@@ -1002,35 +857,16 @@ export function ConnectionModal({
 
         {testMessage && (
           <div className={cn(
-            "mx-6 mb-6 p-3 border flex items-center gap-3 animate-in slide-in-from-bottom-2 duration-300",
+            "mx-6 mb-4 p-3 rounded-[var(--radius-sm)] border flex items-center gap-2.5 animate-in slide-in-from-bottom-2 duration-200",
             testMessage.type === 'success'
-              ? "bg-green-500/5 border-green-500/20 text-green-500"
-              : "bg-destructive/5 border-destructive/20 text-destructive"
+              ? "bg-[var(--ok)]/10 border-[var(--ok)]/30 text-[var(--ok)]"
+              : "bg-[var(--danger)]/10 border-[var(--danger)]/30 text-[var(--danger)]"
           )}>
             {testMessage.type === 'success' ? <Check className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
-            <p className="text-[var(--ch-text-11)] font-bold uppercase tracking-wider">{testMessage.text}</p>
+            <p className="text-xs font-medium">{testMessage.text}</p>
           </div>
         )}
       </div>
-
-      {showUnlockPrompt && (
-        <UnlockPrompt
-          onUnlocked={() => {
-            setShowUnlockPrompt(false)
-            if (pendingReveal) {
-              if (pendingCopy) doCopy(pendingReveal)
-              else applyReveal(pendingReveal)
-            }
-            setPendingReveal(null)
-            setPendingCopy(false)
-          }}
-          onCancel={() => {
-            setShowUnlockPrompt(false)
-            setPendingReveal(null)
-            setPendingCopy(false)
-          }}
-        />
-      )}
     </div>
   )
 }

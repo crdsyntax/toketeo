@@ -6,20 +6,20 @@ export type { ButtonProps, ButtonVariant, ButtonSize } from '@/types/ui'
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'primary', size = 'md', loading, disabled, children, className, ...props }, ref) => {
-    const base = 'inline-flex items-center justify-center rounded-md font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:pointer-events-none select-none'
+    const base = 'inline-flex items-center justify-center rounded-[var(--radius-sm)] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)] disabled:opacity-50 disabled:pointer-events-none select-none font-display'
 
     const variants = {
-      primary: 'bg-accent text-white hover:bg-accent-hover active:scale-[0.98]',
-      secondary: 'bg-surface border border-border text-foreground hover:bg-surface-hover active:scale-[0.98]',
-      ghost: 'text-foreground hover:bg-accent-muted hover:text-accent active:scale-[0.98]',
-      outline: 'border border-border text-foreground hover:border-accent hover:text-accent active:scale-[0.98]',
-      destructive: 'bg-destructive text-destructive-foreground hover:opacity-90 active:scale-[0.98]',
+      primary: 'bg-[var(--accent)] text-white font-semibold hover:bg-[var(--accent-hover)] active:translate-y-px shadow-[0_4px_14px_-2px_rgba(21,112,239,0.4)] hover:shadow-[0_6px_16px_-2px_rgba(21,112,239,0.5)] transition-all',
+      secondary: 'bg-[var(--panel)] border border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)] active:translate-y-px',
+      ghost: 'text-[var(--muted)] hover:bg-[var(--surface-active)] hover:text-[var(--text-h)] active:translate-y-px',
+      outline: 'border border-[var(--border)] text-[var(--text-h)] hover:border-[var(--accent)] hover:bg-[var(--surface-active)] active:translate-y-px',
+      destructive: 'bg-[var(--danger)] text-white hover:opacity-90 active:translate-y-px',
     }
 
     const sizes = {
-      sm: 'h-8 px-3 text-xs gap-1.5',
-      md: 'h-10 px-4 text-sm gap-2',
-      lg: 'h-12 px-6 text-base gap-2.5',
+      sm: 'h-7.5 px-2.5 text-[11px] gap-1.5',
+      md: 'h-9 px-3.5 text-xs gap-2',
+      lg: 'h-11 px-5 text-sm gap-2.5',
     }
 
     return (

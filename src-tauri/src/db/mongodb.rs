@@ -14,6 +14,32 @@ use mongodb::{
 };
 use std::time::Instant;
 
+fn is_auth_message(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    message.contains("requires authentication")
+        || message.contains("authentication failed")
+        || message.contains("not authorized")
+        || message.contains("unauthorized")
+}
+
+fn is_auth_error(error: &mongodb::error::Error) -> bool {
+    match error.kind.as_ref() {
+        mongodb::error::ErrorKind::Authentication { .. } => true,
+        mongodb::error::ErrorKind::Command(command) => matches!(command.code, 13 | 18),
+        _ => is_auth_message(&error.to_string()),
+    }
+}
+
+fn map_list_databases_error(error: mongodb::error::Error) -> AppError {
+    if is_auth_error(&error) {
+        AppError::Auth(
+            "MongoDB requires authentication to list databases. Enable Authentication Required in the connection settings or add credentials for this database.".into(),
+        )
+    } else {
+        AppError::Database(format!("Failed to list databases: {}", error))
+    }
+}
+
 fn bson_element_type_name(value: &Bson) -> String {
     match value {
         Bson::Double(_) => "Double".into(),
@@ -180,7 +206,8 @@ impl MongoDbDriver {
         );
         let ping_start = Instant::now();
 
-        client.database("admin").run_command(doc! {"ping": 1}).await
+        let ping_db = default_db.as_deref().unwrap_or("admin");
+        client.database(ping_db).run_command(doc! {"ping": 1}).await
             .map_err(|e| {
                 let msg = e.to_string().to_uppercase();
                 let elapsed = ping_start.elapsed();
@@ -718,10 +745,18 @@ impl DbDriver for MongoDbDriver {
     }
 
     async fn fetch_databases(&self) -> AppResult<Vec<String>> {
-        self.client
-            .list_database_names()
-            .await
-            .map_err(|e| AppError::Database(format!("Failed to list databases: {}", e)))
+        match self.client.list_database_names().await {
+            Ok(dbs) => Ok(dbs),
+            Err(err) if is_auth_error(&err) => {
+                if let Some(ref def_db) = self._default_db {
+                    if !def_db.is_empty() {
+                        return Ok(vec![def_db.clone()]);
+                    }
+                }
+                Err(map_list_databases_error(err))
+            }
+            Err(err) => Err(map_list_databases_error(err)),
+        }
     }
 
     async fn fetch_tables(
@@ -1226,5 +1261,24 @@ impl CapabilityProvider for MongoDbDriver {
             supports_returning: false,
             max_batch_size: 1000,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_auth_message;
+
+    #[test]
+    fn detects_authentication_failures() {
+        assert!(is_auth_message(
+            "Command listDatabases requires authentication"
+        ));
+        assert!(is_auth_message(
+            "not authorized on admin to execute command { listDatabases: 1 }"
+        ));
+        assert!(is_auth_message("Authentication failed."));
+        assert!(is_auth_message("Unauthorized"));
+        assert!(!is_auth_message("connection refused"));
+        assert!(!is_auth_message("server selection timeout"));
     }
 }

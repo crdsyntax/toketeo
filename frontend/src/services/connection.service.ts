@@ -36,14 +36,6 @@ export const connectionService = {
     return await tauriApi.invoke<Connection>('get_connection', { id })
   },
 
-
-
-  revealSecret: async (id: string, field: string): Promise<string | null> => {
-    return await tauriApi.invoke<string | null>('reveal_connection_secret', { id, field })
-  },
-
-
-
   create: async (config: CreateConnectionDto): Promise<void> => {
     await tauriApi.invoke<string>('save_connection', { config })
   },

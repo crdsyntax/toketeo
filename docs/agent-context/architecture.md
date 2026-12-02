@@ -51,6 +51,16 @@ ComparePage → compareStore → compare.service
                 → DbDriver (source + target)
 ```
 
+## Cloud app-database mirror (dbhub)
+
+The application database stays local (`<app_data_dir>/toketeo.db`, `sqlx` SQLite with WAL). The cloud layer is an optional, versioned mirror:
+
+- Bootstrap order in `lib.rs`: `app_data_dir` → `CloudSync::bootstrap` (load/validate `cloud.json`, import `cloud.token`, optional startup pull with a 15 s bound) → `Storage::new` → `AppState`/commands. A failed bootstrap is recorded in `cloud_status` and never blocks startup.
+- Configuration lives in `<app_data_dir>/cloud.json` (0600), the AES-256-GCM token key in `cloud.key` (0600). The bearer token is never returned over IPC or logged; only `has_token` is exposed.
+- Push: `VACUUM INTO` a temporary snapshot, `PUT /v1/databases/<name>` with `X-Db-Base-Version`; `409` maps to `CloudError::Conflict`. Automatic pushes are coalesced with a 5 s debounce.
+- Pull: download to a temporary file, verify the SQLite header, `quick_check` and sha256, require no active pool connections, keep `toketeo.db.pre-pull-<epoch>`, then replace the file. Manual pulls restart the app so the pool is recreated against the restored database.
+- TLS uses only the pinned `dbhub-ca.pem` (`add_root_certificate` + `tls_built_in_root_certs(false)`); certificate validation is never disabled.
+
 ## Guidance for Agents
 
 - Follow existing layering; no cross-cutting shortcuts (SQL in commands, domain logic in React).

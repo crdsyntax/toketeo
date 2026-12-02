@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Download, UploadCloud, Sparkles } from 'lucide-react'
+import { Plus, Download, UploadCloud, Sparkles, Search, X, Loader2, Server, LayoutGrid, List } from 'lucide-react'
 import { connectionService } from '@/services/connection.service'
 import type { Connection, CreateConnectionDto } from '@/types/database'
 import { DatabaseType } from '@/types/database'
@@ -28,6 +28,15 @@ export default function Connections() {
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [testMessage, setTestMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [activeEngineFilter, setActiveEngineFilter] = useState<DatabaseType | 'all'>('all')
+  const [searchQuery, setSearchQuery] = useState('')
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
+    return (localStorage.getItem('connections_view_mode') as 'grid' | 'list') || 'grid'
+  })
+
+  const handleSetViewMode = (mode: 'grid' | 'list') => {
+    setViewMode(mode)
+    localStorage.setItem('connections_view_mode', mode)
+  }
 
   const { data: connections, isLoading } = useQuery({
     queryKey: ['connections'],
@@ -36,9 +45,22 @@ export default function Connections() {
 
   const filteredConnections = useMemo(() => {
     if (!connections) return []
-    if (activeEngineFilter === 'all') return connections
-    return connections.filter((conn) => conn.type === activeEngineFilter)
-  }, [connections, activeEngineFilter])
+    let list = connections
+    if (activeEngineFilter !== 'all') {
+      list = list.filter((conn) => conn.type === activeEngineFilter)
+    }
+    const q = searchQuery.trim().toLowerCase()
+    if (q) {
+      list = list.filter((c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.host.toLowerCase().includes(q) ||
+        (c.database && c.database.toLowerCase().includes(q)) ||
+        (c.defaultDatabase && c.defaultDatabase.toLowerCase().includes(q)) ||
+        c.type.toLowerCase().includes(q)
+      )
+    }
+    return list
+  }, [connections, activeEngineFilter, searchQuery])
 
   const engineCounts = useMemo(() => {
     if (!connections) return {} as Record<DatabaseType, number>
@@ -66,7 +88,22 @@ export default function Connections() {
       }
       return connectionService.create(payload)
     },
-    onSuccess: () => {
+    onSuccess: (_data, payload) => {
+      if (editingConnection?.id) {
+        const editedId = editingConnection.id
+        const { activeConnection: currentActive, connectedConnectionIds: currentConnected, removeConnectedConnection } = useAppStore.getState()
+        if (currentConnected.includes(editedId)) {
+          removeConnectedConnection(editedId)
+        }
+        if (currentActive?.id === editedId) {
+          setActiveConnection({
+            ...currentActive,
+            ...payload,
+            id: editedId,
+            database: payload.database || currentActive.database,
+          })
+        }
+      }
       queryClient.invalidateQueries({ queryKey: ['connections'] })
       handleCloseModal()
     },
@@ -210,33 +247,33 @@ export default function Connections() {
 
   return (
     <div className="space-y-6 sm:space-y-8 max-w-6xl mx-auto py-5 sm:py-6 px-4 sm:px-6 overflow-x-clip min-w-0">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-border pb-5 sm:pb-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between border-b border-[var(--border-soft)] pb-5 sm:pb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight uppercase">Connections</h1>
-          <p className="text-[var(--ch-text-10)] text-muted-foreground mt-1 uppercase tracking-[0.2em] font-bold">Manage database access configurations</p>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Connections</h1>
+          <p className="text-xs text-[var(--muted)] mt-1">Manage database access configurations and active credentials</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleImport}
             disabled={isImporting}
-            className="flex items-center gap-2 bg-secondary text-secondary-foreground px-3 sm:px-4 py-2 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest disabled:opacity-50 hover:brightness-110 transition-all"
+            className="h-9 flex items-center gap-2 bg-[var(--panel)] border border-[var(--border-soft)] text-foreground px-3.5 rounded-[var(--radius-sm)] text-xs font-medium disabled:opacity-50 hover:bg-[var(--surface-hover)] transition-colors"
           >
-            <UploadCloud className="w-4 h-4" />
+            <UploadCloud className="w-4 h-4 text-[var(--muted)]" />
             <span className="hidden sm:inline">Import JSON</span>
             <span className="sm:hidden">Import</span>
           </button>
           <button
             onClick={handleExportAll}
             disabled={isExporting}
-            className="flex items-center gap-2 bg-secondary text-secondary-foreground px-3 sm:px-4 py-2 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest disabled:opacity-50 hover:brightness-110 transition-all"
+            className="h-9 flex items-center gap-2 bg-[var(--panel)] border border-[var(--border-soft)] text-foreground px-3.5 rounded-[var(--radius-sm)] text-xs font-medium disabled:opacity-50 hover:bg-[var(--surface-hover)] transition-colors"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4 text-[var(--muted)]" />
             <span className="hidden sm:inline">Export All</span>
             <span className="sm:hidden">Export</span>
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 bg-primary text-primary-foreground px-3 sm:px-4 py-2 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest hover:brightness-110 transition-all"
+            className="h-9 flex items-center gap-2 font-semibold text-xs text-white bg-[var(--accent)] hover:bg-[var(--accent-hover)] px-4 rounded-[var(--radius-sm)] shadow-xs hover:shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
             <span className="hidden sm:inline">New Connection</span>
@@ -244,88 +281,175 @@ export default function Connections() {
           </button>
           <button
             onClick={() => setShowWizard(true)}
-            className="flex items-center gap-2 bg-muted text-foreground px-3 sm:px-4 py-2 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest border border-border hover:brightness-110 transition-all"
+            className="h-9 flex items-center gap-2 bg-[var(--panel)] text-foreground px-3.5 rounded-[var(--radius-sm)] text-xs font-medium border border-[var(--border-soft)] hover:bg-[var(--surface-hover)] transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
             Wizard
           </button>
         </div>
       </div>
 
       {toastMessage && (
-        <div className={`rounded-full border px-4 py-2.5 text-sm break-words ${toastMessage.type === 'success' ? 'bg-emerald-500/10 border-emerald-500 text-emerald-700' : 'bg-red-500/10 border-red-500 text-red-700'}`}>
+        <div className={`rounded-[var(--radius-sm)] border px-4 py-2.5 text-xs font-medium break-words ${toastMessage.type === 'success' ? 'bg-[var(--ok)]/10 border-[var(--ok)]/30 text-[var(--ok)]' : 'bg-[var(--danger)]/10 border-[var(--danger)]/30 text-[var(--danger)]'}`}>
           {toastMessage.text}
         </div>
       )}
 
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <button
-          onClick={() => setActiveEngineFilter('all')}
-          className={cn(
-            'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest transition-all whitespace-nowrap',
-            activeEngineFilter === 'all'
-              ? 'bg-primary/15 text-primary'
-              : 'bg-muted/40 text-muted-foreground hover:text-foreground'
-          )}
-        >
-          All
-          {connections && (
-            <span className="text-[var(--ch-text-9)] px-1.5 py-0.5 rounded-full bg-primary/10">
-              {connections.length}
-            </span>
-          )}
-        </button>
-        {ENGINE_ORDER.map((engineType) => {
-          const count = engineCounts[engineType]
-          if (count === 0) return null
-          const config = getEngineConfig(engineType)
-          const EngineIcon = config.icon
-          return (
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        {/* Engine Filter Pills */}
+        <div className="flex items-center gap-1 flex-wrap p-1 rounded-[var(--radius-sm)] bg-[var(--panel-2)] border border-[var(--border-soft)]">
+          <button
+            onClick={() => setActiveEngineFilter('all')}
+            className={cn(
+              'flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-xs)] text-xs font-medium transition-all whitespace-nowrap',
+              activeEngineFilter === 'all'
+                ? 'bg-[var(--panel)] text-[var(--text-h)] font-semibold border border-[var(--border)] shadow-xs'
+                : 'border border-transparent text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--panel)]/60'
+            )}
+          >
+            All
+            {connections && (
+              <span className={cn(
+                'text-[10px] font-mono px-1.5 py-0.2 rounded-full font-medium',
+                activeEngineFilter === 'all'
+                  ? 'bg-[var(--surface-2)] text-[var(--text-h)]'
+                  : 'bg-[var(--surface-2)]/60 text-[var(--muted-2)]'
+              )}>
+                {connections.length}
+              </span>
+            )}
+          </button>
+          {ENGINE_ORDER.map((engineType) => {
+            const count = engineCounts[engineType]
+            if (count === 0) return null
+            const config = getEngineConfig(engineType)
+            const EngineIcon = config.icon
+            const isSelected = activeEngineFilter === engineType
+
+            return (
+              <button
+                key={engineType}
+                onClick={() => setActiveEngineFilter(engineType)}
+                className={cn(
+                  'flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-xs)] text-xs font-medium transition-all whitespace-nowrap',
+                  isSelected
+                    ? 'bg-[var(--panel)] text-[var(--text-h)] font-semibold border border-[var(--border)] shadow-xs'
+                    : 'border border-transparent text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--panel)]/60'
+                )}
+              >
+                <EngineIcon className={cn('w-3.5 h-3.5', isSelected ? config.textClass : 'opacity-70')} />
+                {config.label}
+                <span className={cn(
+                  'text-[10px] font-mono px-1.5 py-0.2 rounded-full font-medium',
+                  isSelected
+                    ? 'bg-[var(--surface-2)] text-[var(--text-h)]'
+                    : 'bg-[var(--surface-2)]/60 text-[var(--muted-2)]'
+                )}>
+                  {count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Toolbar Right: Search & View Mode Switcher */}
+        <div className="flex items-center gap-2">
+          <div className="relative flex items-center min-w-[180px] sm:w-60">
+            <Search className="w-3.5 h-3.5 text-[var(--muted-2)] absolute left-3 pointer-events-none" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search connections…"
+              spellCheck={false}
+              className="h-8 pl-8 pr-7 w-full text-xs bg-[var(--panel)] border border-[var(--border-soft)] rounded-[var(--radius-sm)] text-[var(--text-h)] placeholder:text-[var(--muted-2)] focus:border-[var(--accent)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]/30 transition-all font-sans"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2 p-0.5 text-[var(--muted-2)] hover:text-[var(--text-h)]"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-0.5 p-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)] bg-[var(--surface-2)] shrink-0">
             <button
-              key={engineType}
-              onClick={() => setActiveEngineFilter(engineType)}
+              type="button"
+              onClick={() => handleSetViewMode('grid')}
+              title="Grid view"
+              aria-label="Grid view"
               className={cn(
-                'flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-lg text-[var(--ch-text-10)] font-bold uppercase tracking-wide sm:tracking-widest transition-all whitespace-nowrap',
-                activeEngineFilter === engineType
-                  ? 'bg-primary/15 text-primary'
-                  : 'bg-muted/40 text-muted-foreground hover:text-foreground'
+                'p-1.5 rounded-[var(--radius-xs)] transition-all',
+                viewMode === 'grid'
+                  ? 'bg-[var(--panel)] text-[var(--text-h)] shadow-xs'
+                  : 'text-[var(--muted-2)] hover:text-[var(--text-h)]'
               )}
             >
-              <EngineIcon className={cn('w-3 h-3', activeEngineFilter === engineType ? config.textClass : '')} />
-              {config.label}
-              <span className="text-[var(--ch-text-9)] px-1.5 py-0.5 rounded-full bg-primary/10">
-                {count}
-              </span>
+              <LayoutGrid className="w-3.5 h-3.5" />
             </button>
-          )
-        })}
+            <button
+              type="button"
+              onClick={() => handleSetViewMode('list')}
+              title="List view"
+              aria-label="List view"
+              className={cn(
+                'p-1.5 rounded-[var(--radius-xs)] transition-all',
+                viewMode === 'list'
+                  ? 'bg-[var(--panel)] text-[var(--text-h)] shadow-xs'
+                  : 'text-[var(--muted-2)] hover:text-[var(--text-h)]'
+              )}
+            >
+              <List className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {connectingId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-          <div className="relative z-10 flex items-center gap-3 clay-card bg-background/95 px-6 py-4 shadow-2xl">
-            <svg className="w-6 h-6 animate-spin text-primary" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-            </svg>
-            <div className="text-sm font-bold">Connecting to database...</div>
+          <div className="relative z-10 flex items-center gap-3 rounded-[var(--radius)] bg-[var(--panel)] border border-[var(--border)] px-6 py-4 shadow-2xl">
+            <Loader2 className="w-5 h-5 animate-spin text-[var(--accent)]" />
+            <div className="text-xs font-semibold text-[var(--text-h)]">Connecting to database...</div>
           </div>
         </div>
       )}
 
       {isLoading ? (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map(i => (
-            <div key={i} className="h-44 bg-secondary/40 animate-pulse rounded-xl w-full min-w-0" />
-          ))}
+        viewMode === 'grid' ? (
+          <div className="grid gap-3.5 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-32 bg-[var(--surface-2)]/40 animate-pulse rounded-[var(--radius-sm)] border border-[var(--border-soft)] w-full min-w-0" />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-10 bg-[var(--surface-2)]/40 animate-pulse rounded-[var(--radius-sm)] border border-[var(--border-soft)] w-full min-w-0" />
+            ))}
+          </div>
+        )
+      ) : filteredConnections.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-16 px-4 text-center rounded-[var(--radius-sm)] border border-dashed border-[var(--border)] bg-[var(--panel-2)]/30">
+          <Server className="w-10 h-10 text-[var(--muted-2)]/40 mb-3" />
+          <h3 className="font-semibold text-sm text-[var(--text-h)]">No connections found</h3>
+          <p className="text-xs text-[var(--muted-2)] mt-1 max-w-sm">
+            {searchQuery ? `No database connections matching "${searchQuery}".` : 'No database connections match the selected engine filter.'}
+          </p>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3 min-w-0">
+        <div className={cn(
+          'min-w-0',
+          viewMode === 'grid'
+            ? 'grid gap-3.5 sm:gap-4 md:grid-cols-2 lg:grid-cols-3'
+            : 'flex flex-col gap-1.5'
+        )}>
           {filteredConnections.map((conn) => (
             <ConnectionCard
               key={conn.id}
               connection={conn}
+              viewMode={viewMode}
               onEdit={handleEdit}
               onDelete={(id) => deleteMutation.mutate(id)}
               onConnect={handleConnect}

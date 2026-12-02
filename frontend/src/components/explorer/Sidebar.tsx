@@ -181,48 +181,48 @@ export function Sidebar({
 
   return (
     <div className={cn(
-      "flex border border-border rounded-none bg-card overflow-hidden shrink-0 transition-all duration-300",
+      "flex border-r border-[var(--border-soft)] bg-[var(--panel)] overflow-hidden shrink-0 transition-all duration-300",
       isCollapsed ? "w-12" : "w-80"
     )}>
-      <div className="w-12 flex flex-col items-center py-4 gap-4 border-r border-border bg-muted/20">
+      <div className="w-12 flex flex-col items-center py-4 gap-4 border-r border-[var(--border-soft)] bg-[var(--panel-2)]">
         <button
           onClick={onToggle}
-          className="p-2 hover:bg-muted text-muted-foreground mb-2 transition-colors"
+          className="p-2 hover:bg-[var(--surface-hover)] rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-foreground mb-2 transition-colors"
           title={isCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
         >
           <ChevronRight className={cn("w-5 h-5 transition-transform", !isCollapsed && "rotate-180")} />
         </button>
-        <div className="w-full h-px bg-border/50 mb-2" />
+        <div className="w-full h-px bg-[var(--border-soft)] mb-2" />
 
         {visibleTabs.map((tab) => (
             <button
               key={tab}
               onClick={() => { setSidebarTab(tab); if(isCollapsed && onToggle) onToggle(); }}
               title={getTabLabel(tab)}
-              className={cn("p-2 rounded-none transition-colors", sidebarTab === tab ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted")}
+              className={cn("p-2 rounded-[var(--radius-sm)] transition-colors", sidebarTab === tab ? "bg-[var(--surface-active)] text-[var(--accent)] shadow-sm font-semibold" : "text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-foreground")}
             >
               {React.createElement(getTabIcon(tab), { className: 'w-5 h-5' })}
             </button>
           ))}
       </div>
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <div className="p-4 border-b border-border space-y-4">
+      <div className="flex-1 flex flex-col min-w-0 bg-[var(--panel)]">
+        <div className="p-4 border-b border-[var(--border-soft)] space-y-3 bg-[var(--bg-chrome)]">
           <div className="flex items-center justify-between">
-            <h3 className="font-bold flex flex-col gap-0.5 text-xs text-left overflow-hidden">
-              <span className="text-[var(--ch-text-10)] text-muted-foreground uppercase tracking-widest truncate">
+            <h3 className="font-semibold flex flex-col gap-0.5 text-xs text-left overflow-hidden">
+              <span className="text-[10px] text-[var(--muted)] uppercase tracking-wider truncate">
                 {currentSchema || 'No Database'}
               </span>
               <div className="flex items-center gap-2">
-                {React.createElement(getTabIcon(sidebarTab), { className: 'w-3 h-3 text-primary' })}
-                <span className="capitalize">{currentTabLabel}</span>
+                {React.createElement(getTabIcon(sidebarTab), { className: 'w-3.5 h-3.5 text-[var(--accent)]' })}
+                <span className="capitalize text-foreground font-semibold">{currentTabLabel}</span>
                 {isMongoDB && (
-                  <span className="px-1.5 py-0.5 rounded text-[var(--ch-text-9)] font-bold bg-orange-500/15 text-orange-400 border border-orange-500/30">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-orange-500/15 text-orange-400 border border-orange-500/30">
                     MongoDB
                   </span>
                 )}
                 {isRedis && (
-                  <span className="px-1.5 py-0.5 rounded text-[var(--ch-text-9)] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                  <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">
                     Redis
                   </span>
                 )}
@@ -232,42 +232,42 @@ export function Sidebar({
               {!isMongoDB && (
                 <button
                   onClick={() => setCreateModalType(sidebarTabToObjectType(sidebarTab))}
-                  className="p-1.5 hover:bg-muted rounded-none transition-colors shrink-0"
+                  className="p-1.5 hover:bg-[var(--surface-hover)] rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-foreground transition-colors shrink-0"
                   title={`Create ${currentTabLabel.slice(0, -1)}`}
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               )}
-              <button onClick={handleRefetch} className="p-1.5 hover:bg-muted rounded-none transition-colors shrink-0">
+              <button onClick={handleRefetch} className="p-1.5 hover:bg-[var(--surface-hover)] rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-foreground transition-colors shrink-0">
                 <RefreshIcon className={cn("w-3.5 h-3.5", isLoadingSidebar && "animate-spin")} />
               </button>
             </div>
           </div>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[var(--muted)]" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={`Search ${currentTabLabel.toLowerCase()}...`}
-              className="w-full bg-muted/50 border border-border rounded-none pl-9 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary/50"
+              className="w-full h-9 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] pl-9 pr-3 text-xs text-[var(--text-h)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 placeholder:text-[var(--muted-2)] transition-all"
             />
           </div>
         </div>
         <div className="flex-1 overflow-auto p-2 text-left">
           {isLoadingSidebar ? (
             <div className="space-y-2 p-2">
-              {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-8 bg-muted animate-pulse rounded-none" />)}
+              {[1, 2, 3, 4, 5].map(i => <div key={i} className="h-8 bg-[var(--surface-hover)] animate-pulse rounded-[var(--radius-sm)]" />)}
             </div>
           ) : (
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <div className="px-2 py-1 text-[var(--ch-text-10)] font-bold text-muted-foreground uppercase tracking-wider">
+                <div className="px-2 py-1 text-[10px] font-semibold text-[var(--muted)] uppercase tracking-wider">
                   Results ({filteredItems?.length || 0})
                 </div>
                 {isMultiSelectTab && selectedTables.length > 1 && (
                   <button
                     onClick={() => { setSelectedTables([]); setSelectionAnchor(null) }}
-                    className="px-2 py-1 text-[var(--ch-text-10)] text-xs font-bold text-primary border border-primary/30 bg-primary/10 hover:bg-primary/20 transition-colors flex items-center gap-1"
+                    className="px-2 py-1 text-xs font-semibold text-[var(--accent)] border border-[var(--accent)]/30 bg-[var(--accent)]/10 hover:bg-[var(--accent)]/20 rounded-[var(--radius-xs)] transition-colors flex items-center gap-1"
                     title="Clear selection"
                   >
                     {selectedTables.length} selected <X className="w-3 h-3" />
@@ -306,8 +306,10 @@ export function Sidebar({
                       setContextMenu({ x: e.pageX, y: e.pageY, item: { name: item.name, type }, selected: effective });
                     }}
                     className={cn(
-                      "w-full flex items-center gap-2 px-2 py-1.5 text-sm rounded-none transition-colors group text-left",
-                      (selectedItem?.name === item.name || highlightedObject === item.name || (isMultiSelectTab && selectedTables.includes(item.name))) ? "bg-primary/10 text-primary" : "hover:bg-muted"
+                      "w-full flex items-center gap-2 px-2.5 py-1.5 text-xs rounded-[var(--radius-sm)] transition-colors group text-left border",
+                      (selectedItem?.name === item.name || highlightedObject === item.name || (isMultiSelectTab && selectedTables.includes(item.name)))
+                        ? "bg-[var(--surface-active)] text-[var(--accent)] border-[var(--border-soft)] font-medium shadow-sm"
+                        : "border-transparent text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-foreground"
                     )}
                   >
                     {isRedis && sidebarTab === SidebarTab.TABLES
@@ -316,12 +318,12 @@ export function Sidebar({
                       ? <Database className={cn("w-3.5 h-3.5", (selectedItem?.name === item.name || highlightedObject === item.name) ? "text-orange-400" : "text-muted-foreground")} />
                       : (() => {
                           const Icon = getTabIcon(sidebarTab)
-                          return <Icon className={cn("w-3.5 h-3.5", (selectedItem?.name === item.name || highlightedObject === item.name || (isMultiSelectTab && selectedTables.includes(item.name))) ? "text-primary" : "text-muted-foreground")} />
+                          return <Icon className={cn("w-3.5 h-3.5", (selectedItem?.name === item.name || highlightedObject === item.name || (isMultiSelectTab && selectedTables.includes(item.name))) ? "text-[var(--accent)]" : "text-[var(--muted)]")} />
                         })()
                     }
                     <span className="truncate flex-1">{item.name}</span>
                     {isMultiSelectTab && selectedTables.includes(item.name) ? (
-                      <Check className="w-3 h-3 text-primary" />
+                      <Check className="w-3 h-3 text-[var(--accent)]" />
                     ) : (
                       <ChevronRight className={cn("w-3 h-3 transition-opacity", (selectedItem?.name === item.name || highlightedObject === item.name) ? "opacity-100" : "opacity-0 group-hover:opacity-100")} />
                     )}

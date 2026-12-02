@@ -17,10 +17,13 @@ import { AlertTriangle, CheckCircle, Loader2, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { openScriptTabForConnection } from '@/lib/connectionScript'
 import { AssistantDrawer } from '@/components/assistant/AssistantDrawer'
+import { HandoffToast } from '@/components/connections/HandoffToast'
+import { useToketeoHandoff } from '@/hooks/useToketeoHandoff'
 import type { ConnectionErrorModalState } from '@/types/layout'
 
 export default function MainLayout() {
   const queryClient = useQueryClient()
+  const { banner: handoffBanner, dismissBanner, openImportedConnection } = useToketeoHandoff()
   const { activeConnection, setActiveConnection, isSidebarOpen } = useAppStore()
   const tabs = useAppStore((s) => s.tabs)
   const activeTabId = useAppStore((s) => s.activeTabId)
@@ -147,13 +150,28 @@ export default function MainLayout() {
       }
       return connectionService.create(payload)
     },
-    onSuccess: () => {
+    onSuccess: (_data, payload) => {
       if (!editingConnection?.id) {
         addXP(50);
         trackAction('CREATE_CONNECTION')
+      } else {
+        const editedId = editingConnection.id
+        const { activeConnection: currentActive, connectedConnectionIds: currentConnected } = useAppStore.getState()
+        if (currentConnected.includes(editedId)) {
+          removeConnectedConnection(editedId)
+        }
+        if (currentActive?.id === editedId) {
+          setActiveConnection({
+            ...currentActive,
+            ...payload,
+            id: editedId,
+            database: payload.database || currentActive.database,
+          })
+        }
       }
       queryClient.invalidateQueries({ queryKey: ['connections'] })
       setIsModalOpen(false)
+      setEditingConnection(null)
       setTestMessage(null)
     },
   })
@@ -200,12 +218,12 @@ export default function MainLayout() {
   }
 
   return (
-    <div className="flex flex-col h-screen w-full bg-background text-foreground overflow-hidden">
+    <div className="flex flex-col h-screen w-full bg-[var(--bg)] text-foreground overflow-hidden">
       <AppHeader
         onOpenGamification={() => setIsGamificationModalOpen(true)}
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden bg-[var(--bg-soft)]">
         {isSidebarOpen && (
           <ConnectionsSidebar
             connections={connections}
@@ -217,36 +235,36 @@ export default function MainLayout() {
           />
         )}
         <main className="flex-1 overflow-auto p-3">
-          <div className="h-full min-w-0 overflow-y-auto rounded-lg bg-surface border border-border shadow-sm">
+          <div className="h-full min-w-0 overflow-y-auto rounded-[var(--radius)] bg-[var(--panel)] border border-[var(--border-soft)] shadow-sm">
             <Outlet />
           </div>
         </main>
       </div>
 
       {isProductionTx && txConnection && (
-        <div className="h-10 border-t border-border bg-background/80 backdrop-blur-md flex items-center justify-between px-3 shrink-0">
-          <div className="flex items-center gap-1.5 px-2 py-1 bg-destructive/10 border border-destructive/20 rounded-md">
-            <AlertTriangle className="w-3 h-3 text-destructive" />
-            <span className="text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-destructive">Production</span>
-            <span className="text-[var(--ch-text-10)] text-muted-foreground font-semibold max-w-[200px] truncate">
+        <div className="h-10 border-t border-[var(--border-soft)] bg-[var(--bg-chrome)] flex items-center justify-between px-3 shrink-0">
+          <div className="flex items-center gap-1.5 px-2 py-1 bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] rounded-md">
+            <AlertTriangle className="w-3 h-3 text-[var(--danger)]" />
+            <span className="text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-[var(--danger)]">Production</span>
+            <span className="text-[var(--ch-text-10)] text-[var(--muted)] font-semibold max-w-[200px] truncate">
               {txConnection.name}
             </span>
           </div>
-          <div className="flex items-center gap-0.5 bg-surface border border-border rounded-md p-0.5">
+          <div className="flex items-center gap-0.5 bg-[var(--bg)] border border-[var(--border-soft)] rounded-md p-0.5">
             <button
               onClick={handleRollback}
               disabled={isTransacting}
-              className="flex items-center gap-1 px-2 py-1 text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-surface-hover rounded transition-all duration-200 disabled:opacity-50"
+              className="flex items-center gap-1 px-2 py-1 text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-[var(--danger)] hover:bg-[var(--surface-active)] rounded transition-all duration-150 disabled:opacity-50"
               title="Rollback Transaction"
             >
               <RotateCcw className={cn("w-3 h-3", isTransacting && "animate-spin")} />
               Rollback
             </button>
-            <div className="w-px h-3 bg-border" />
+            <div className="w-px h-3 bg-[var(--border-soft)]" />
             <button
               onClick={handleCommit}
               disabled={isTransacting}
-              className="flex items-center gap-1 px-2 py-1 text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-accent hover:bg-accent-muted rounded transition-all duration-200 disabled:opacity-50"
+              className="flex items-center gap-1 px-2 py-1 text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-[var(--ok)] hover:bg-[var(--surface-active)] rounded transition-all duration-150 disabled:opacity-50"
               title="Commit Transaction"
             >
               {isTransacting ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}
@@ -259,7 +277,11 @@ export default function MainLayout() {
       <ConnectionModal
         key={editingConnection?.id || 'new'}
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false)
+          setEditingConnection(null)
+          setTestMessage(null)
+        }}
         onSave={saveMutation.mutate}
         onTest={handleTest}
         editingConnection={editingConnection}
@@ -282,6 +304,14 @@ export default function MainLayout() {
           onReconnected={handleReconnected}
         />
       )}
+
+      <HandoffToast
+        banner={handoffBanner}
+        onOpen={(id) => {
+          void openImportedConnection(id)
+        }}
+        onDismiss={dismissBanner}
+      />
 
       <AssistantDrawer />
     </div>

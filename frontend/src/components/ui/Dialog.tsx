@@ -105,7 +105,7 @@ export function Dialog({ open, onClose, title, size = 'md', children, className,
         <div
           ref={dialogRef}
           className={cn(
-            'fixed z-50 bg-surface border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden',
+            'fixed z-50 bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-lg)] shadow-2xl flex flex-col overflow-hidden',
             isMaximized ? 'inset-4 w-auto h-auto' : '',
             !isMaximized && !disableWindowControls ? SIZE_MAP[size] : '',
             !isMaximized && !pos && !disableWindowControls ? 'left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2' : '',
@@ -121,28 +121,28 @@ export function Dialog({ open, onClose, title, size = 'md', children, className,
         >
           {!disableWindowControls && (
             <div
-              className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-muted/30 cursor-move select-none"
+              className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--border-soft)] bg-[var(--panel-2)] cursor-move select-none"
               onPointerDown={handleTitlePointerDown}
             >
-              <h2 className="text-sm font-semibold text-foreground truncate mr-4">{title || ''}</h2>
+              <h2 className="text-sm font-semibold text-[var(--text-h)] truncate mr-4">{title || ''}</h2>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   onClick={toggleMinimize}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                  className="p-1 rounded text-[var(--muted-2)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] transition-colors"
                   title="Minimize"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={toggleMaximize}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                  className="p-1 rounded text-[var(--muted-2)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] transition-colors"
                   title={isMaximized ? 'Restore' : 'Maximize'}
                 >
                   {isMaximized ? <Square className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
                 </button>
                 <button
                   onClick={onClose}
-                  className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-surface-hover transition-colors"
+                  className="p-1 rounded text-[var(--muted-2)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] transition-colors"
                   title="Close"
                 >
                   <X className="w-3.5 h-3.5" />

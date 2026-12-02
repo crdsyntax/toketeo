@@ -20,29 +20,29 @@ import { Toaster } from 'react-hot-toast'
 
 function App() {
   return (
-    <AppBootstrap>
-      <ThemeProvider>
+    <ThemeProvider>
+      <AppBootstrap>
         <Toaster position="bottom-right" />
         <UpdateModal />
         <UpdateAvailableButton />
         <Routes>
-        <Route path="/" element={<MainLayout />}>
-          <Route index element={<Connections />} />
-          <Route path="explorer" element={<Explorer />} />
-          <Route path="diagram" element={<DiagramPage />} />
-          <Route path="query" element={<QueryEditor />} />
-          <Route path="monitor" element={<MonitorPage />} />
-          <Route path="audit" element={<AuditLog />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="scheduler" element={<SchedulerPage />} />
-          <Route path="cross-db-sync" element={<CrossDbSyncPage />} />
-          <Route path="compare" element={<ComparePage />} />
-          <Route path="assistant" element={<AssistantPage />} />
-          <Route path="security" element={<SecuritySettingsPage />} />
-        </Route>
-      </Routes>
-      </ThemeProvider>
-    </AppBootstrap>
+          <Route path="/" element={<MainLayout />}>
+            <Route index element={<Connections />} />
+            <Route path="explorer" element={<Explorer />} />
+            <Route path="diagram" element={<DiagramPage />} />
+            <Route path="query" element={<QueryEditor />} />
+            <Route path="monitor" element={<MonitorPage />} />
+            <Route path="audit" element={<AuditLog />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="scheduler" element={<SchedulerPage />} />
+            <Route path="cross-db-sync" element={<CrossDbSyncPage />} />
+            <Route path="compare" element={<ComparePage />} />
+            <Route path="assistant" element={<AssistantPage />} />
+            <Route path="security" element={<SecuritySettingsPage />} />
+          </Route>
+        </Routes>
+      </AppBootstrap>
+    </ThemeProvider>
   )
 }
 

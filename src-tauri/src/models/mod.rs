@@ -1,4 +1,5 @@
 pub mod assistant;
+pub mod cloud;
 pub mod compare;
 pub mod diagram;
 pub mod sql_flow;
@@ -187,7 +188,7 @@ where
     D: serde::Deserializer<'de>,
 {
     let opt: Option<String> = serde::Deserialize::deserialize(deserializer)?;
-    Ok(opt.map(SecretString::from))
+    Ok(opt.filter(|s| !s.is_empty()).map(SecretString::from))
 }
 
 impl fmt::Debug for SshConfig {

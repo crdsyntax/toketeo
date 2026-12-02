@@ -1,7 +1,7 @@
-import { Plus, Edit2, Shield, ChevronDown, Server, Wifi, Loader2, AlertTriangle } from 'lucide-react'
+import { Plus, Edit2, ChevronDown, Server, Loader2, AlertTriangle, Search, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Connection, DumpObjects, DumpSelection } from '@/types/database'
-import { DatabaseType, DatabaseObjectType, ExplorerTab, ExecutionStatus } from '@/types/database'
+import { DatabaseType, DatabaseObjectType, ExplorerTab, ExecutionStatus, Environment } from '@/types/database'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { schemaService } from '@/services/schema.service'
@@ -17,6 +17,7 @@ import { ConnectionContextMenu } from './ConnectionContextMenu'
 import { SchemaContextMenu } from './SchemaContextMenu'
 import { CreateSchemaModal } from './CreateSchemaModal'
 import { DatabaseCredentialsModal } from './DatabaseCredentialsModal'
+import { SchemaListError } from './SchemaListError'
 import { Button } from '@/components/ui/Button'
 import { getEngineConfig, ENGINE_ORDER } from '@/lib/engine-icons'
 import { openScriptTabForConnection } from '@/lib/connectionScript'
@@ -31,21 +32,21 @@ interface ConnectionsSidebarProps {
   onDisconnect?: (id: string) => void
 }
 
-function TypeBadge({ type }: { type: string }) {
-  const config = getEngineConfig(type as DatabaseType)
+function EnvChip({ env }: { env?: Environment | string }) {
+  if (!env) return null
+  const isPrd = env === Environment.PRODUCTION || env === 'production'
+  const isStg = env === Environment.STAGING || env === 'staging'
+  const isDev = env === Environment.DEVELOPMENT || env === 'development'
+  const label = isPrd ? 'PRD' : isStg ? 'STG' : isDev ? 'DEV' : env.slice(0, 3).toUpperCase()
   return (
     <span className={cn(
-      'px-1 py-0.5 rounded font-bold uppercase tracking-wider border',
-      config.bgClass, config.textClass, config.borderClass
+      'text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-[var(--radius-xs)] border shrink-0 uppercase tracking-wide',
+      isPrd && 'text-[var(--danger)] bg-[var(--danger)]/10 border-[var(--danger)]/30',
+      isStg && 'text-[var(--warn)] bg-[var(--warn)]/10 border-[var(--warn)]/30',
+      isDev && 'text-[var(--accent)] bg-[var(--accent)]/10 border-[var(--accent)]/30',
+      !isPrd && !isStg && !isDev && 'text-[var(--muted-2)] bg-[var(--surface-2)] border-[var(--border-soft)]',
     )}>
-{type === DatabaseType.POSTGRES ? 'PG' :
-       type === DatabaseType.MYSQL ? 'MY' :
-       type === DatabaseType.MARIADB ? 'MA' :
-       type === DatabaseType.MONGODB ? 'MO' :
-       type === DatabaseType.SQLSERVER ? 'MS' :
-       type === DatabaseType.REDIS ? 'RE' :
-       type === DatabaseType.SQLITE ? 'SL' :
-        type?.slice(0, 2).toUpperCase()}
+      {label}
     </span>
   )
 }
@@ -56,13 +57,40 @@ function pseudoPing(id: string) {
   return 4 + (h % 12)
 }
 
-function PostgresContent({ conn, activeConnection, activeDatabaseName, onSelect, onSelectSchema, onSelectDatabase, onSelectRedisNamespace, onToggleDefault, onSchemaContextMenu, onLoaded }: { conn: Connection, activeConnection: Connection | null, activeDatabaseName?: string | null, onSelect: (c: Connection, s: string) => void, onSelectSchema?: (c: Connection, dbName: string, s: string) => void, onSelectDatabase?: (c: Connection, dbName: string) => void, onSelectRedisNamespace?: (c: Connection, dbName: string, namespace: string) => void, onToggleDefault?: (c: Connection, s: string) => void, onSchemaContextMenu: (e: React.MouseEvent, conn: Connection, schema: string) => void, onLoaded?: () => void }) {
-  const { data: databases = [], isFetched } = useQuery({
+function PostgresContent({ conn, activeConnection, activeDatabaseName, onSelect, onSelectSchema, onSelectDatabase, onSelectRedisNamespace, onToggleDefault, onSchemaContextMenu, onLoaded, onConnect }: { conn: Connection, activeConnection: Connection | null, activeDatabaseName?: string | null, onSelect: (c: Connection, s: string) => void, onSelectSchema?: (c: Connection, dbName: string, s: string) => void, onSelectDatabase?: (c: Connection, dbName: string) => void, onSelectRedisNamespace?: (c: Connection, dbName: string, namespace: string) => void, onToggleDefault?: (c: Connection, s: string) => void, onSchemaContextMenu: (e: React.MouseEvent, conn: Connection, schema: string) => void, onLoaded?: () => void, onConnect?: (conn: Connection) => void | Promise<void> }) {
+  const [isReconnecting, setIsReconnecting] = useState(false)
+  const { data: databases = [], isFetched, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['databases', conn.id],
     queryFn: () => schemaService.getDatabases(conn.id),
     staleTime: 0,
   })
   useEffect(() => { if (isFetched) onLoaded?.() }, [isFetched, onLoaded])
+
+  const handleRetry = async () => {
+    const msg = error instanceof Error ? error.message : String(error)
+    if (msg.toLowerCase().includes('not found') && onConnect) {
+      setIsReconnecting(true)
+      try {
+        await onConnect(conn)
+      } catch {
+        // refetch will update error state
+      } finally {
+        setIsReconnecting(false)
+      }
+    }
+    refetch()
+  }
+
+  if (isError) {
+    return (
+      <SchemaListError
+        title="Cannot list databases"
+        error={error}
+        isRetrying={isFetching || isReconnecting}
+        onRetry={handleRetry}
+      />
+    )
+  }
   return (
     <>
       {databases.map((db) => (
@@ -72,13 +100,46 @@ function PostgresContent({ conn, activeConnection, activeDatabaseName, onSelect,
   )
 }
 
-function SchemaContent({ conn, activeConnection, onSelect, onToggleDefault, onSchemaContextMenu, onLoaded }: { conn: Connection, activeConnection: Connection | null, onSelect: (c: Connection, s: string) => void, onToggleDefault?: (c: Connection, s: string) => void, onSchemaContextMenu: (e: React.MouseEvent, conn: Connection, schema: string) => void, onLoaded?: () => void }) {
-  const { data: schemas = [], isFetched } = useQuery({
+export function SchemaContent({ conn, activeConnection, onSelect, onToggleDefault, onSchemaContextMenu, onLoaded, onOpenCredentials, onConnect }: { conn: Connection, activeConnection: Connection | null, onSelect: (c: Connection, s: string) => void, onToggleDefault?: (c: Connection, s: string) => void, onSchemaContextMenu: (e: React.MouseEvent, conn: Connection, schema: string) => void, onLoaded?: () => void, onOpenCredentials?: (conn: Connection, database: string) => void, onConnect?: (conn: Connection) => void | Promise<void> }) {
+  const [isReconnecting, setIsReconnecting] = useState(false)
+  const { data: schemas = [], isFetched, isError, error, isFetching, refetch } = useQuery({
     queryKey: ['schemas', conn.id],
     queryFn: () => schemaService.getSchemas(conn.id),
     staleTime: 0,
   })
   useEffect(() => { if (isFetched) onLoaded?.() }, [isFetched, onLoaded])
+
+  const handleRetry = async () => {
+    const msg = error instanceof Error ? error.message : String(error)
+    if (msg.toLowerCase().includes('not found') && onConnect) {
+      setIsReconnecting(true)
+      try {
+        await onConnect(conn)
+      } catch {
+        // refetch will update error state
+      } finally {
+        setIsReconnecting(false)
+      }
+    }
+    refetch()
+  }
+
+  const database = conn.database || conn.defaultDatabase
+  if (isError) {
+    return (
+      <SchemaListError
+        title="Cannot list databases"
+        error={error}
+        isRetrying={isFetching || isReconnecting}
+        onRetry={handleRetry}
+        onCredentials={
+          conn.type === DatabaseType.MONGODB && database && onOpenCredentials
+            ? () => onOpenCredentials(conn, database)
+            : undefined
+        }
+      />
+    )
+  }
   return (
     <>
       {schemas.map((s) => (
@@ -91,7 +152,7 @@ function SchemaContent({ conn, activeConnection, onSelect, onToggleDefault, onSc
 export function ConnectionsSidebar({ connections, activeConnection, onConnect, onEdit, onNew, onDisconnect }: ConnectionsSidebarProps) {
   const [expandedConnId, setExpandedConnId] = useState<string | null>(null)
   const [loadingConnId, setLoadingConnId] = useState<string | null>(null)
-  const [selectedConnId, setSelectedConnId] = useState<string | null>(null)
+  const [, setSelectedConnId] = useState<string | null>(null)
   const [connectingId, setConnectingId] = useState<string | null>(null)
   const connectingRef = useRef<Set<string>>(new Set())
   const [contextMenu, setContextMenu] = useState<{ visible: boolean, x: number, y: number, connId?: string }>({ visible: false, x: 0, y: 0 })
@@ -142,7 +203,34 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
     const saved = localStorage.getItem('sidebarWidth')
     return saved ? parseInt(saved, 10) : 240
   })
+  const prevExpandedWidth = useRef(sidebarWidth >= 180 ? sidebarWidth : 240)
+  const isCompact = sidebarWidth < 170
   const isResizing = useRef(false)
+
+  const toggleCompact = () => {
+    if (isCompact) {
+      const target = prevExpandedWidth.current >= 180 ? prevExpandedWidth.current : 240
+      setSidebarWidth(target)
+      localStorage.setItem('sidebarWidth', String(target))
+    } else {
+      prevExpandedWidth.current = sidebarWidth >= 180 ? sidebarWidth : 240
+      setSidebarWidth(56)
+      localStorage.setItem('sidebarWidth', '56')
+    }
+  }
+
+  const [searchQuery, setSearchQuery] = useState('')
+
+  const filteredConnections = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return connections
+    return connections.filter((c) =>
+      c.name.toLowerCase().includes(q) ||
+      c.host.toLowerCase().includes(q) ||
+      (c.database && c.database.toLowerCase().includes(q)) ||
+      c.type.toLowerCase().includes(q)
+    )
+  }, [connections, searchQuery])
 
   const groupedConnections = useMemo(() => {
     const groups: Record<DatabaseType, Connection[]> = {
@@ -154,13 +242,13 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
       [DatabaseType.SQLITE]: [],
       [DatabaseType.REDIS]: [],
     }
-    connections.forEach((conn) => {
+    filteredConnections.forEach((conn) => {
       if (groups[conn.type]) {
         groups[conn.type].push(conn)
       }
     })
     return groups
-  }, [connections])
+  }, [filteredConnections])
 
   const toggleGroup = (type: DatabaseType) => {
     setExpandedGroups((prev) => ({ ...prev, [type]: !prev[type] }))
@@ -347,6 +435,9 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
         schemaService.switchDatabase(conn.id, schema).catch((e) => {
           console.error('Backend database switch failed (non-critical):', e)
         })
+      } else if (conn.type === DatabaseType.MONGODB) {
+        await schemaService.switchDatabase(conn.id, schema)
+        queryClient.invalidateQueries({ queryKey: ['schemas', conn.id] })
       } else {
 
         schemaService.switchSchema(conn.id, schema).catch((e) => {
@@ -467,12 +558,21 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
     const startWidth = sidebarWidth
     const onMove = (ev: PointerEvent) => {
       if (!isResizing.current) return
-      const newWidth = Math.max(180, Math.min(600, startWidth + ev.clientX - startX))
-      setSidebarWidth(newWidth)
+      const rawWidth = startWidth + ev.clientX - startX
+      if (rawWidth < 140) {
+        setSidebarWidth(56)
+      } else {
+        const clamped = Math.max(180, Math.min(600, rawWidth))
+        prevExpandedWidth.current = clamped
+        setSidebarWidth(clamped)
+      }
     }
     const onUp = () => {
       isResizing.current = false
-      localStorage.setItem('sidebarWidth', String(sidebarWidth))
+      setSidebarWidth((w) => {
+        localStorage.setItem('sidebarWidth', String(w))
+        return w
+      })
       document.removeEventListener('pointermove', onMove)
       document.removeEventListener('pointerup', onUp)
       document.body.style.cursor = ''
@@ -485,202 +585,409 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
   }, [sidebarWidth])
 
   return (
-    <div className="border-r border-border bg-background flex flex-col h-full relative shrink-0" style={{ width: sidebarWidth }}>
-      <div className="px-3 py-2.5 border-b border-border flex items-center justify-between">
-        <h2
-          onDoubleClick={() => navigate('/')}
-          className="font-bold tracking-[0.2em] text-muted-foreground uppercase select-none"
-        >
-          Connections
-        </h2>
-        <button
-          onClick={onNew}
-          className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
-        >
-          <Plus className="w-3.5 h-3.5" />
-        </button>
+    <div
+      className={cn(
+        "border-r border-[var(--border-soft)] bg-[var(--bg-card-side)] flex flex-col h-full relative shrink-0 transition-[width] duration-150 ease-out select-none",
+        isResizing.current && 'transition-none'
+      )}
+      style={{ width: isCompact ? 56 : sidebarWidth }}
+    >
+      {/* Sidebar Header */}
+      <div className={cn(
+        'border-b border-[var(--border-soft)] bg-[var(--bg-chrome)] flex items-center transition-all',
+        isCompact ? 'flex-col gap-2 py-2.5 px-1.5 justify-center' : 'px-3 py-2 justify-between'
+      )}>
+        {isCompact ? (
+          <>
+            <button
+              onClick={toggleCompact}
+              title="Expand sidebar"
+              aria-label="Expand sidebar"
+              className="p-1.5 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border-soft)] transition-all"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+            </button>
+            <button
+              onClick={onNew}
+              title="Add connection"
+              aria-label="Add connection"
+              className="p-1.5 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border-soft)] transition-all"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 select-none min-w-0">
+              <span
+                onDoubleClick={() => navigate('/')}
+                className="font-semibold text-xs text-[var(--text-h)] tracking-tight cursor-pointer truncate"
+              >
+                Connections
+              </span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-[var(--surface-2)] text-[var(--muted-2)] border border-[var(--border-soft)] shrink-0">
+                {connections.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={onNew}
+                title="Add connection"
+                aria-label="Add connection"
+                className="p-1 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border-soft)] transition-all"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={toggleCompact}
+                title="Collapse sidebar to icon mode"
+                aria-label="Collapse sidebar to icon mode"
+                className="p-1 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] border border-transparent hover:border-[var(--border-soft)] transition-all"
+              >
+                <PanelLeftClose className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
-      <div className="flex-1 overflow-y-auto py-2 scrollbar-thin">
-        <div className="flex items-center justify-between px-3 pb-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
-            Active Connections
-          </span>
-          <span className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            {connectedConnectionIds.length} live
-          </span>
+
+      {/* Quick Search / Filter Input */}
+      {!isCompact && (
+        <div className="px-2.5 py-2 border-b border-[var(--border-soft)] bg-[var(--bg-card-side)]">
+          <div className="flex items-center gap-2 px-2 h-7 rounded-[var(--radius-xs)] border border-[var(--border-soft)] bg-[var(--panel)] text-[var(--muted-2)] focus-within:border-[var(--accent)] focus-within:ring-1 focus-within:ring-[var(--accent)]/30 transition-all">
+            <Search className="w-3.5 h-3.5 shrink-0 text-[var(--muted-2)]" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter connections…"
+              spellCheck={false}
+              className="w-full bg-transparent border-none outline-none text-xs text-[var(--text-h)] placeholder:text-[var(--muted-2)]/70 h-full p-0 font-sans"
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="p-0.5 text-[var(--muted-2)] hover:text-[var(--text-h)]">
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto py-2 scrollbar-thin">
+        {/* Active Sessions Counter */}
+        {isCompact ? (
+          <div className="flex justify-center py-1.5 border-b border-[var(--border-soft)]/60" title={`${connectedConnectionIds.length} active sessions`}>
+            <span className={cn(
+              'w-2 h-2 rounded-full transition-all',
+              connectedConnectionIds.length > 0 ? 'bg-[var(--ok)] animate-pulse shadow-[0_0_6px_var(--ok)] ring-1 ring-[var(--ok)]/30' : 'bg-[var(--muted-2)]/30'
+            )} />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between px-3 pb-2 pt-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted-2)]">
+              Live Sessions
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--ok)]/10 text-[var(--ok)] border border-[var(--ok)]/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--ok)] animate-pulse" />
+              {connectedConnectionIds.length} active
+            </span>
+          </div>
+        )}
+
         {connections.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-12 px-6 text-center">
-            <Server className="w-8 h-8 text-muted-foreground/30 mb-3" />
-            <p className="text-muted-foreground/50 mb-3">No connections yet</p>
-            <Button variant="primary" size="sm" onClick={onNew}>
+          <div className="flex flex-col items-center justify-center py-8 px-2 text-center">
+            <Server className="w-6 h-6 text-[var(--muted-2)]/30 mb-2" />
+            {!isCompact && <p className="text-[var(--muted)]/50 mb-3 text-xs">No connections yet</p>}
+            <Button variant="primary" size="sm" onClick={onNew} className={isCompact ? 'p-1.5 h-auto' : ''}>
               <Plus className="w-3 h-3" />
-              Add Connection
+              {!isCompact && <span>Add Connection</span>}
             </Button>
           </div>
         )}
-        <div className="space-y-1 px-2">
-          {ENGINE_ORDER.map((engineType) => {
-            const engineConns = groupedConnections[engineType]
-            if (engineConns.length === 0) return null
-            const config = getEngineConfig(engineType)
-            const EngineIcon = config.icon
-            const isGroupExpanded = expandedGroups[engineType]
 
-            return (
-              <div key={engineType} className="mb-1">
-                <button
-                  onClick={() => toggleGroup(engineType)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50 transition-all group"
+        {searchQuery && !isCompact && filteredConnections.length === 0 && (
+          <div className="py-8 px-4 text-center text-xs text-[var(--muted-2)]">
+            No connections matching &ldquo;{searchQuery}&rdquo;
+          </div>
+        )}
+
+        {isCompact ? (
+          <div className="space-y-1.5 px-1.5 py-1">
+            {filteredConnections.map((conn) => {
+              const isConnected = connectedConnectionIds.includes(conn.id)
+              const isActive = isConnected && activeConnection?.id === conn.id
+              const hasError = isConnected && Boolean(connectionErrors[conn.id])
+              const config = getEngineConfig(conn.type as DatabaseType)
+              const EngineIcon = config.icon
+              const isPrd = conn.environment === Environment.PRODUCTION
+              const tooltip = `${conn.name}\n${config.label} • ${conn.environment ? conn.environment.toUpperCase() : 'DEV'}\n${conn.host}:${conn.port}${conn.database ? ` (${conn.database})` : ''}${isConnected ? ` • ${pseudoPing(conn.id)}ms` : ''}`
+
+              return (
+                <div
+                  key={conn.id}
+                  onClick={() => handleConnectionSingleClick(conn)}
+                  onDoubleClick={() => handleConnectionDoubleClick(conn)}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setContextMenu({ visible: true, x: e.clientX, y: e.clientY, connId: conn.id })
+                  }}
+                  title={tooltip}
+                  className={cn(
+                    'group relative flex items-center justify-center w-9 h-9 mx-auto rounded-[var(--radius-xs)] cursor-pointer select-none transition-all duration-150',
+                    isActive
+                      ? 'bg-[var(--panel)] border border-[var(--accent)] shadow-xs ring-1 ring-[var(--accent)]/30'
+                      : isConnected
+                        ? 'bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--accent)]/50 hover:bg-[var(--surface-hover)]'
+                        : 'border border-transparent hover:border-[var(--border-soft)] hover:bg-[var(--surface-hover)]'
+                  )}
                 >
-                  <ChevronDown className={cn(
-                    'w-3 h-3 text-muted-foreground transition-transform duration-200',
-                    !isGroupExpanded && '-rotate-90'
-                  )} />
+                  {/* Engine Icon */}
                   <div className={cn(
-                    'flex items-center justify-center w-5 h-5 rounded',
-                    config.bgClass
+                    'flex items-center justify-center w-7 h-7 rounded-[var(--radius-xs)] transition-colors',
+                    isActive ? 'bg-[var(--accent)]/10' : config.bgClass
                   )}>
-                    <EngineIcon className={cn('w-3 h-3', config.textClass)} />
+                    <EngineIcon className={cn('w-4 h-4', isActive ? 'text-[var(--accent)]' : config.textClass)} />
                   </div>
-                  <span className="font-bold uppercase tracking-wider text-muted-foreground">
-                    {config.label}
-                  </span>
-                  <span className="text-muted-foreground/50 ml-auto">
-                    {engineConns.length}
-                  </span>
-                </button>
 
-                {isGroupExpanded && (
-                  <div className="space-y-0.5 ml-2">
-                    {engineConns.map((conn) => (
-                      <div
-                        key={conn.id}
-                        className={cn(
-                          'group relative rounded-md transition-all duration-200',
-                          connectedConnectionIds.includes(conn.id) && activeConnection?.id === conn.id
-                            ? 'bg-accent-muted ring-1 ring-accent/20'
-                            : 'hover:bg-accent-muted/50',
-                          connectedConnectionIds.includes(conn.id) && selectedConnId === conn.id && 'bg-accent-muted ring-1 ring-accent/30'
-                        )}
-                      >
-                        {connectedConnectionIds.includes(conn.id) && connectionErrors[conn.id] && (
-                          <div className="absolute left-0 top-1 bottom-1 w-0.5 rounded-full bg-destructive/70" />
-                        )}
-                        {connectedConnectionIds.includes(conn.id) && !connectionErrors[conn.id] && (
-                          <div className="absolute left-0 top-1 bottom-1 w-0.5 rounded-full bg-emerald-500/70" />
-                        )}
-                        <div
-                          className="flex items-center gap-2 px-2.5 py-2 cursor-pointer select-none"
-                          title="Double click to list schemas"
-                          onClick={() => handleConnectionSingleClick(conn)}
-                          onDoubleClick={() => handleConnectionDoubleClick(conn)}
-                          onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setContextMenu({ visible: true, x: e.clientX, y: e.clientY, connId: conn.id }) }}
-                        >
-                          <span
+                  {/* Spinner Overlay */}
+                  {(connectingId === conn.id || loadingConnId === conn.id) && (
+                    <div className="absolute inset-0 bg-black/25 rounded-[var(--radius-xs)] flex items-center justify-center backdrop-blur-xs">
+                      <Loader2 className="w-4 h-4 text-[var(--accent)] animate-spin" />
+                    </div>
+                  )}
+
+                  {/* Status Dot Indicator (bottom-right) */}
+                  <span
+                    className={cn(
+                      'absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[var(--bg-card-side)]',
+                      hasError
+                        ? 'bg-[var(--danger)]'
+                        : isConnected
+                          ? 'bg-[var(--ok)] shadow-[0_0_4px_var(--ok)] ring-1 ring-[var(--ok)]/20'
+                          : 'bg-transparent'
+                    )}
+                  />
+
+                  {/* Production Badge Indicator (top-left) */}
+                  {isPrd && (
+                    <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 rounded-full bg-[var(--danger)] border border-[var(--bg-card-side)]" />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="space-y-1 px-2">
+            {ENGINE_ORDER.map((engineType) => {
+              const engineConns = groupedConnections[engineType]
+              if (engineConns.length === 0) return null
+              const config = getEngineConfig(engineType)
+              const EngineIcon = config.icon
+              const isGroupExpanded = searchQuery ? true : expandedGroups[engineType]
+
+              return (
+                <div key={engineType} className="mb-1">
+                  <button
+                    onClick={() => toggleGroup(engineType)}
+                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[var(--radius-xs)] hover:bg-[var(--surface-hover)] transition-all group select-none"
+                  >
+                    <ChevronDown className={cn(
+                      'w-3.5 h-3.5 text-[var(--muted-2)] transition-transform duration-200 shrink-0',
+                      !isGroupExpanded && '-rotate-90'
+                    )} />
+                    <div className={cn(
+                      'flex items-center justify-center w-5 h-5 rounded-[var(--radius-xs)] shrink-0',
+                      config.bgClass
+                    )}>
+                      <EngineIcon className={cn('w-3 h-3', config.textClass)} />
+                    </div>
+                    <span className="font-semibold uppercase tracking-wider text-[var(--muted)] text-[10.5px] group-hover:text-[var(--text-h)] truncate">
+                      {config.label}
+                    </span>
+                    <span className="text-[var(--muted-2)] font-mono text-[10px] ml-auto px-1.5 py-0.2 rounded-full bg-[var(--surface-2)] border border-[var(--border-soft)] shrink-0">
+                      {engineConns.length}
+                    </span>
+                  </button>
+
+                  {isGroupExpanded && (
+                    <div className="space-y-1 ml-2 mt-0.5">
+                      {engineConns.map((conn) => {
+                        const isConnected = connectedConnectionIds.includes(conn.id)
+                        const isActive = isConnected && activeConnection?.id === conn.id
+                        const hasError = isConnected && Boolean(connectionErrors[conn.id])
+                        const isExpanded = expandedConnId === conn.id
+
+                        return (
+                          <div
+                            key={conn.id}
                             className={cn(
-                              'w-1.5 h-1.5 rounded-full shrink-0',
-                              connectedConnectionIds.includes(conn.id)
-                                ? 'bg-emerald-400'
-                                : 'bg-muted-foreground/20'
+                              'group relative rounded-[var(--radius-sm)] border transition-all duration-150 mb-1 overflow-hidden',
+                              isActive
+                                ? 'bg-[var(--panel)] border-[var(--accent)] shadow-xs'
+                                : isConnected
+                                  ? 'bg-[var(--panel)]/90 border-[var(--border)] hover:border-[var(--accent)]/40 hover:bg-[var(--panel)]'
+                                  : 'border-transparent hover:border-[var(--border-soft)] hover:bg-[var(--surface-hover)]'
                             )}
-                          />
-                          <div className={cn(
-                            'flex items-center justify-center w-6 h-6 rounded-md shrink-0',
-                            config.bgClass
-                          )}>
-                            <EngineIcon className={cn('w-3 h-3', config.textClass)} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className={cn(
-                                'font-semibold truncate',
-                                connectedConnectionIds.includes(conn.id) && selectedConnId === conn.id ? 'text-foreground' : 'text-foreground/90'
-                              )}>
-                                {conn.name}
-                              </span>
-                              {(connectingId === conn.id || loadingConnId === conn.id) && (
-                                <Loader2 className="w-3 h-3 text-primary animate-spin shrink-0" />
-                              )}
-                              {connectedConnectionIds.includes(conn.id) && connectionErrors[conn.id] && (
-                                <span title={connectionErrors[conn.id]!}>
-                                  <AlertTriangle className="w-3 h-3 text-destructive shrink-0" />
-                                </span>
-                              )}
-                              <TypeBadge type={conn.type} />
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              {conn.ssh ? (
-                                <Shield className="w-2.5 h-2.5 text-blue-400" />
-                              ) : (
-                                <Wifi className="w-2.5 h-2.5 text-muted-foreground/40" />
-                              )}
-                              <span className="text-muted-foreground/60 font-mono truncate">
-                                {conn.host}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-0.5 shrink-0">
-                            {connectedConnectionIds.includes(conn.id) && !connectionErrors[conn.id] && (
-                              <span className="text-[10px] font-bold text-emerald-400/90 font-mono mr-1 shrink-0">
-                                {pseudoPing(conn.id)}ms
-                              </span>
+                          >
+                            {/* Active / Connected Status Stripe */}
+                            {isConnected && (
+                              <div className={cn(
+                                'absolute left-0 top-1.5 bottom-1.5 w-[2.5px] rounded-r-full',
+                                hasError ? 'bg-[var(--danger)]' : 'bg-[var(--ok)]'
+                              )} />
                             )}
-                            <button
-                              onClick={(e) => { e.stopPropagation(); onEdit(conn); }}
-                              className="p-1 rounded opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
-                            >
-                              <Edit2 className="w-3 h-3" />
-                            </button>
-                            {connectedConnectionIds.includes(conn.id) && (
-                              <button
-                                onClick={async (e) => {
-                                  e.stopPropagation();
-                                  if (connectingId === conn.id) return;
-                                  const willExpand = expandedConnId !== conn.id;
-                                  if (willExpand && !connectedConnectionIds.includes(conn.id)) {
-                                    setConnectingId(conn.id);
-                                    try {
-                                      await onConnect(conn);
-                                    } catch {
-                                      setConnectingId(null);
-                                      return;
-                                    }
-                                    setConnectingId(null);
-                                  }
-                                  setExpandedConnId(expandedConnId === conn.id ? null : conn.id);
-                                }}
-                                className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
-                              >
-                                <ChevronDown className={cn(
-                                  'w-3.5 h-3.5 transition-transform duration-200',
-                                  expandedConnId === conn.id && 'rotate-180'
-                                )} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
 
-                        {expandedConnId === conn.id && (
-                          <div className="pb-2 px-2 overflow-hidden animate-in slide-in-from-top-0.5 duration-150">
-                            <div className="pl-3 ml-1.5 border-l border-border/40 space-y-0.5">
-                              {conn.type === DatabaseType.POSTGRES || conn.type === DatabaseType.SQLSERVER || conn.type === DatabaseType.REDIS ? (
-                                  <PostgresContent conn={conn} activeConnection={activeConnection} activeDatabaseName={activeDatabaseName} onSelect={handleSchemaDoubleClick} onSelectSchema={handleSchemaDatabaseDoubleClick} onSelectDatabase={conn.type === DatabaseType.POSTGRES || conn.type === DatabaseType.SQLSERVER || conn.type === DatabaseType.REDIS ? handleDatabaseDoubleClick : undefined} onSelectRedisNamespace={conn.type === DatabaseType.REDIS ? handleRedisNamespaceDoubleClick : undefined} onSchemaContextMenu={handleSchemaContextMenu} onToggleDefault={handleToggleDefault} onLoaded={() => handleContentLoaded(conn.id)} />
-                              ) : (
-                                <SchemaContent conn={conn} activeConnection={activeConnection} onSelect={handleSchemaDoubleClick} onToggleDefault={handleToggleDefault} onSchemaContextMenu={handleSchemaContextMenu} onLoaded={() => handleContentLoaded(conn.id)} />
-                              )}
+                            <div
+                              className="flex items-start gap-2.5 px-2.5 py-2 cursor-pointer select-none"
+                              title="Double click to list schemas / toggle expand"
+                              onClick={() => handleConnectionSingleClick(conn)}
+                              onDoubleClick={() => handleConnectionDoubleClick(conn)}
+                              onContextMenu={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setContextMenu({ visible: true, x: e.clientX, y: e.clientY, connId: conn.id })
+                              }}
+                            >
+                              {/* Status Dot */}
+                              <div className="pt-1 shrink-0">
+                                <span
+                                  className={cn(
+                                    'block w-2 h-2 rounded-full shrink-0 transition-all',
+                                    isConnected
+                                      ? 'bg-[var(--ok)] ring-2 ring-[var(--ok)]/20 shadow-[0_0_6px_var(--ok)]'
+                                      : 'bg-[var(--muted-2)]/30'
+                                  )}
+                                />
+                              </div>
+
+                              {/* Engine Icon */}
+                              <div className={cn(
+                                'flex items-center justify-center w-6 h-6 rounded-[var(--radius-xs)] shrink-0 mt-0.5',
+                                config.bgClass
+                              )}>
+                                <EngineIcon className={cn('w-3.5 h-3.5', config.textClass)} />
+                              </div>
+
+                              {/* Title & Host Info */}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className={cn(
+                                    'text-xs truncate leading-tight font-medium min-w-0 flex-1',
+                                    isActive ? 'font-semibold text-[var(--text-h)]' : 'text-[var(--text)]'
+                                  )}>
+                                    {conn.name}
+                                  </span>
+                                  {(connectingId === conn.id || loadingConnId === conn.id) && (
+                                    <Loader2 className="w-3 h-3 text-[var(--accent)] animate-spin shrink-0" />
+                                  )}
+                                  {hasError && (
+                                    <span title={connectionErrors[conn.id]!} className="shrink-0">
+                                      <AlertTriangle className="w-3 h-3 text-[var(--danger)]" />
+                                    </span>
+                                  )}
+                                  <EnvChip env={conn.environment} />
+                                  {conn.ssh && (
+                                    <span className="text-[9px] font-mono font-medium px-1 py-0.2 rounded-[var(--radius-xs)] text-[#0284c7] dark:text-[#38bdf8] bg-[#0284c7]/10 border border-[#0284c7]/30 shrink-0">
+                                      SSH
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[10.5px] font-mono text-[var(--muted)] truncate">
+                                  <Server className="w-2.5 h-2.5 text-[var(--muted-2)] shrink-0" />
+                                  <span className="truncate">
+                                    {conn.host}:{conn.port}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* Meta actions & ping */}
+                              <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                                {isConnected && !hasError && (
+                                  <span className="text-[9.5px] font-mono font-medium text-[var(--ok)] bg-[var(--ok)]/10 border border-[var(--ok)]/20 px-1 py-0.2 rounded-[var(--radius-xs)] mr-0.5 shrink-0">
+                                    {pseudoPing(conn.id)}ms
+                                  </span>
+                                )}
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); onEdit(conn); }}
+                                  title="Edit connection"
+                                  className="p-1 rounded-[var(--radius-xs)] opacity-0 group-hover:opacity-100 text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] transition-all shrink-0"
+                                >
+                                  <Edit2 className="w-3 h-3" />
+                                </button>
+                                {isConnected && (
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation()
+                                      if (connectingId === conn.id) return
+                                      const willExpand = expandedConnId !== conn.id
+                                      if (willExpand && !connectedConnectionIds.includes(conn.id)) {
+                                        setConnectingId(conn.id)
+                                        try {
+                                          await onConnect(conn)
+                                        } catch {
+                                          setConnectingId(null)
+                                          return
+                                        }
+                                        setConnectingId(null)
+                                      }
+                                      setExpandedConnId(expandedConnId === conn.id ? null : conn.id)
+                                    }}
+                                    title={isExpanded ? 'Collapse schemas' : 'Expand schemas'}
+                                    className="p-1 rounded-[var(--radius-xs)] text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)] transition-all shrink-0"
+                                  >
+                                    <ChevronDown className={cn(
+                                      'w-3.5 h-3.5 transition-transform duration-200',
+                                      isExpanded && 'rotate-180'
+                                    )} />
+                                  </button>
+                                )}
+                              </div>
                             </div>
+
+                            {/* Expanded schemas container */}
+                            {isExpanded && (
+                              <div className="pt-1.5 pb-2 px-2 border-t border-[var(--border-soft)] bg-[var(--panel-2)]/60 rounded-b-[var(--radius-sm)] animate-in slide-in-from-top-0.5 duration-150">
+                                <div className="pl-2 ml-1 border-l border-[var(--border-soft)] space-y-0.5">
+                                  {conn.type === DatabaseType.POSTGRES || conn.type === DatabaseType.SQLSERVER || conn.type === DatabaseType.REDIS ? (
+                                    <PostgresContent
+                                      conn={conn}
+                                      activeConnection={activeConnection}
+                                      activeDatabaseName={activeDatabaseName}
+                                      onSelect={handleSchemaDoubleClick}
+                                      onSelectSchema={handleSchemaDatabaseDoubleClick}
+                                      onSelectDatabase={conn.type === DatabaseType.POSTGRES || conn.type === DatabaseType.SQLSERVER || conn.type === DatabaseType.REDIS ? handleDatabaseDoubleClick : undefined}
+                                      onSelectRedisNamespace={conn.type === DatabaseType.REDIS ? handleRedisNamespaceDoubleClick : undefined}
+                                      onSchemaContextMenu={handleSchemaContextMenu}
+                                      onToggleDefault={handleToggleDefault}
+                                      onLoaded={() => handleContentLoaded(conn.id)}
+                                      onConnect={onConnect}
+                                    />
+                                  ) : (
+                                    <SchemaContent
+                                      conn={conn}
+                                      activeConnection={activeConnection}
+                                      onSelect={handleSchemaDoubleClick}
+                                      onToggleDefault={handleToggleDefault}
+                                      onSchemaContextMenu={handleSchemaContextMenu}
+                                      onLoaded={() => handleContentLoaded(conn.id)}
+                                      onOpenCredentials={(target, database) => setCredentialsTarget({ conn: target, database })}
+                                      onConnect={onConnect}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
         {contextMenu.visible && contextMenu.connId && connectedConnectionIds.includes(contextMenu.connId) && (
           <ConnectionContextMenu
             x={contextMenu.x}
@@ -766,8 +1073,20 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
             connName={credentialsTarget.conn.name}
             database={credentialsTarget.database}
             onClose={() => setCredentialsTarget(null)}
-            onSaved={() => {
-              queryClient.invalidateQueries({ queryKey: ['databases', credentialsTarget.conn.id] })
+            onSaved={async () => {
+              const { conn, database } = credentialsTarget
+              try {
+                await schemaService.switchDatabase(conn.id, database)
+              } catch (e) {
+                toast.error(`Failed to apply credentials: ${e instanceof Error ? e.message : 'Unknown error'}`)
+              }
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['databases', conn.id] }),
+                queryClient.invalidateQueries({ queryKey: ['schemas', conn.id] }),
+                queryClient.invalidateQueries({ queryKey: ['schemas', conn.id, database] }),
+                queryClient.invalidateQueries({ queryKey: ['tables', conn.id] }),
+                queryClient.invalidateQueries({ queryKey: ['views', conn.id] }),
+              ])
             }}
           />
         )}

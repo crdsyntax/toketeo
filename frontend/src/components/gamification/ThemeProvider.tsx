@@ -9,9 +9,10 @@ const PRESET_THEMES = new Set(['paper', 'editorial', 'terminal'])
 
 const THEME_CLASSES: Record<string, string> = {
   dark: 'dark',
+  light: 'light',
   paper: 'paper',
-  editorial: 'editorial',
-  terminal: 'terminal',
+  editorial: 'dark editorial',
+  terminal: 'dark terminal',
 }
 
 interface SettingsChangePayload {
@@ -58,7 +59,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const modeColors = theme === 'dark' ? darkColors : lightColors
 
   useEffect(() => {
-    document.documentElement.className = THEME_CLASSES[theme] ?? ''
+    document.documentElement.className = THEME_CLASSES[theme] ?? 'dark'
   }, [theme])
 
   useEffect(() => {
@@ -88,7 +89,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement
-    root.style.setProperty('--ch-ui-font-family', uiFontFamily)
+    const fontToApply = (!uiFontFamily || uiFontFamily.includes("Inter, 'Segoe UI'"))
+      ? "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      : uiFontFamily
+    root.style.setProperty('--ch-ui-font-family', fontToApply)
+    root.style.setProperty('--font-body', fontToApply)
   }, [uiFontFamily])
 
   useEffect(() => {

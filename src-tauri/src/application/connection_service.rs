@@ -16,12 +16,6 @@ pub struct ConnectionService;
 pub const REDACTED: &str = "********";
 
 impl ConnectionService {
-    fn is_redacted(v: &Option<secrecy::SecretString>) -> bool {
-        v.as_ref()
-            .map(|s| s.expose_secret() == REDACTED)
-            .unwrap_or(false)
-    }
-
     fn encrypt_connection(config: &mut DbConnectionConfig, key: &[u8; 32]) -> AppResult<()> {
         if let Some(ref pw) = config.password {
             let plaintext = pw.expose_secret();
@@ -36,13 +30,19 @@ impl ConnectionService {
         if let Some(ref ssh) = config.ssh_tunnel {
             let mut ssh_fields = Vec::new();
             if let Some(ref pw) = ssh.password {
-                ssh_fields.push(("password", pw.expose_secret().to_string()));
+                if !pw.expose_secret().is_empty() {
+                    ssh_fields.push(("password", pw.expose_secret().to_string()));
+                }
             }
             if let Some(ref pk) = ssh.private_key {
-                ssh_fields.push(("private_key", pk.expose_secret().to_string()));
+                if !pk.expose_secret().is_empty() {
+                    ssh_fields.push(("private_key", pk.expose_secret().to_string()));
+                }
             }
             if let Some(ref pp) = ssh.passphrase {
-                ssh_fields.push(("passphrase", pp.expose_secret().to_string()));
+                if !pp.expose_secret().is_empty() {
+                    ssh_fields.push(("passphrase", pp.expose_secret().to_string()));
+                }
             }
             if !ssh_fields.is_empty() {
                 let ssh_json = serde_json::to_string(&ssh_fields).unwrap_or_default();
@@ -146,95 +146,116 @@ impl ConnectionService {
         Ok(())
     }
 
-    fn mask_secrets(config: &mut DbConnectionConfig) {
-        if config.password.is_some() {
-            config.password = Some(secrecy::SecretString::from(REDACTED));
-        }
-        config.password_enc = None;
-        config.password_nonce = None;
-        config.ssh_enc = None;
-        config.ssh_nonce = None;
-        if let Some(ref mut ssh) = config.ssh_tunnel {
-            if ssh.password.is_some() {
-                ssh.password = Some(secrecy::SecretString::from(REDACTED));
-            }
-            if ssh.private_key.is_some() {
-                ssh.private_key = Some(secrecy::SecretString::from(REDACTED));
-            }
-            if ssh.passphrase.is_some() {
-                ssh.passphrase = Some(secrecy::SecretString::from(REDACTED));
-            }
-        }
+    fn is_blank_or_redacted(v: &Option<secrecy::SecretString>) -> bool {
+        v.as_ref()
+            .map(|s| {
+                let raw = s.expose_secret();
+                raw.is_empty() || raw == REDACTED
+            })
+            .unwrap_or(true)
     }
 
     async fn merge_sensitive_data(state: &AppState, config: &mut DbConnectionConfig) {
         if let Some(id) = config.id {
             if let Ok(mut db_config) = state.storage.get_connection(&id.to_string()).await {
-                tracing::debug!("merge_sensitive_data: loaded from storage, auth_enabled={:?}, incoming_password_present={}, stored_password_enc_present={}",
+                let incoming_has_new_password = !Self::is_blank_or_redacted(&config.password);
+                tracing::debug!(
+                    "merge_sensitive_data: loaded from storage, auth_enabled={:?}, incoming_has_new_password={}, stored_password_enc_present={}, stored_password_present={}",
                     config.auth_enabled,
-                    config.password.as_ref().map(|p| !p.expose_secret().is_empty()).unwrap_or(false),
-                    db_config.password_enc.is_some()
+                    incoming_has_new_password,
+                    db_config.password_enc.is_some(),
+                    db_config.password.is_some()
                 );
 
-                if let Ok(key) = state.get_decryption_key().await {
-                    let _ = Self::decrypt_connection(&mut db_config, &key);
+                let decryption_key = state.get_decryption_key().await.ok();
+                if let Some(ref key) = decryption_key {
+                    let _ = Self::decrypt_connection(&mut db_config, key);
                 }
 
                 if config.auth_enabled == Some(false) {
                     config.password = None;
-                } else if Self::is_redacted(&config.password)
-                    || config.password.is_none()
-                    || config
-                        .password
-                        .as_ref()
-                        .map(|p| p.expose_secret().is_empty())
-                        .unwrap_or(true)
-                {
+                    config.password_enc = None;
+                    config.password_nonce = None;
+                } else if incoming_has_new_password {
+                    config.password_enc = None;
+                    config.password_nonce = None;
+                } else {
                     config.password = db_config.password;
+                    if config.password.is_none() {
+                        config.password_enc = db_config.password_enc;
+                        config.password_nonce = db_config.password_nonce;
+                    }
                 }
 
                 if let Some(ref mut incoming_ssh) = config.ssh_tunnel {
                     if let Some(ref db_ssh) = db_config.ssh_tunnel {
-                        if Self::is_redacted(&incoming_ssh.password)
-                            || incoming_ssh.password.is_none()
-                            || incoming_ssh
-                                .password
-                                .as_ref()
-                                .map(|p| p.expose_secret().is_empty())
-                                .unwrap_or(true)
-                        {
+                        let keep_pw = Self::is_blank_or_redacted(&incoming_ssh.password);
+                        let keep_pk = Self::is_blank_or_redacted(&incoming_ssh.private_key);
+                        let keep_pp = Self::is_blank_or_redacted(&incoming_ssh.passphrase);
+
+                        if keep_pw {
                             incoming_ssh.password = db_ssh.password.clone();
                         }
-                        if Self::is_redacted(&incoming_ssh.private_key)
-                            || incoming_ssh.private_key.is_none()
-                            || incoming_ssh
-                                .private_key
-                                .as_ref()
-                                .map(|p| p.expose_secret().is_empty())
-                                .unwrap_or(true)
-                        {
+                        if keep_pk {
                             incoming_ssh.private_key = db_ssh.private_key.clone();
                         }
-                        if Self::is_redacted(&incoming_ssh.passphrase)
-                            || incoming_ssh.passphrase.is_none()
-                            || incoming_ssh
-                                .passphrase
-                                .as_ref()
-                                .map(|p| p.expose_secret().is_empty())
-                                .unwrap_or(true)
-                        {
+                        if keep_pp {
                             incoming_ssh.passphrase = db_ssh.passphrase.clone();
+                        }
+
+                        if keep_pw && keep_pk && keep_pp && decryption_key.is_none() {
+                            config.ssh_enc = db_config.ssh_enc;
+                            config.ssh_nonce = db_config.ssh_nonce;
+                        }
+                    }
+                }
+
+                if config.db_type == crate::db::DbType::Mongodb
+                    && config
+                        .auth_source
+                        .as_ref()
+                        .map(|s| s.is_empty())
+                        .unwrap_or(true)
+                {
+                    if let Some(stored_auth_source) = db_config.auth_source {
+                        if !stored_auth_source.is_empty() {
+                            config.auth_source = Some(stored_auth_source);
+                        }
+                    }
+                    if config
+                        .auth_source
+                        .as_ref()
+                        .map(|s| s.is_empty())
+                        .unwrap_or(true)
+                    {
+                        if let Some(db_name) =
+                            config.database.as_deref().or(db_config.database.as_deref())
+                        {
+                            if !db_name.is_empty() {
+                                if let Ok(Some(cred)) = state
+                                    .storage
+                                    .get_database_credential(&id.to_string(), db_name)
+                                    .await
+                                {
+                                    if let Some(cred_auth_source) = cred.auth_source {
+                                        if !cred_auth_source.is_empty() {
+                                            config.auth_source = Some(cred_auth_source);
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
 
                 tracing::debug!(
-                    "merge_sensitive_data: after merge, final_password_present={}",
+                    "merge_sensitive_data: after merge, final_password_present={}, final_password_enc_present={}",
                     config
                         .password
                         .as_ref()
                         .map(|p| !p.expose_secret().is_empty())
-                        .unwrap_or(false)
+                        .unwrap_or(false),
+                    config.password_enc.is_some()
                 );
             }
         }
@@ -249,11 +270,28 @@ impl ConnectionService {
         if config.db_type == crate::db::DbType::Redis {
             config.auth_enabled = Some(true);
         }
+        let existing_id = config.id.map(|u| u.to_string());
+        let incoming_has_new_password = !Self::is_blank_or_redacted(&config.password);
         Self::merge_sensitive_data(state, &mut config).await;
         if let Ok(key) = state.get_decryption_key().await {
             Self::encrypt_connection(&mut config, &key)?;
         }
-        state.storage.save_connection(config).await
+        let saved_id = state.storage.save_connection(config.clone()).await?;
+        if let Some(id) = existing_id {
+            if config.db_type == crate::db::DbType::Mongodb {
+                if let Some(ref db_name) = config.database {
+                    if !db_name.is_empty()
+                        && (incoming_has_new_password || config.auth_enabled == Some(false))
+                    {
+                        let _ = state.storage.delete_database_credential(&id, db_name).await;
+                    }
+                }
+            }
+            if state.get_connection(&id).await.is_ok() {
+                let _ = state.remove_connection(&id).await;
+            }
+        }
+        Ok(saved_id)
     }
 
     pub async fn export_connection(state: &AppState, id: &str, file_path: &str) -> AppResult<()> {
@@ -312,10 +350,50 @@ impl ConnectionService {
         Ok(saved_ids)
     }
 
+    pub async fn import_payload(
+        state: &AppState,
+        mut config: DbConnectionConfig,
+    ) -> AppResult<String> {
+        let key = state.require_unlock().await?;
+        let existing_id = config.id.map(|u| u.to_string());
+        Self::merge_sensitive_data(state, &mut config).await;
+        Self::encrypt_connection(&mut config, &key)?;
+        let saved_id = state.storage.save_connection(config).await?;
+        if let Some(id) = existing_id {
+            if state.get_connection(&id).await.is_ok() {
+                let _ = state.remove_connection(&id).await;
+            }
+        }
+        Ok(saved_id)
+    }
+
     pub async fn get_connections(state: &AppState) -> AppResult<Vec<DbConnectionConfig>> {
         tracing::debug!("Fetching all connections");
         let mut conns = state.storage.get_all_connections().await?;
         for conn in conns.iter_mut() {
+            if conn.db_type == crate::db::DbType::Mongodb
+                && conn
+                    .auth_source
+                    .as_ref()
+                    .map(|s| s.is_empty())
+                    .unwrap_or(true)
+            {
+                if let (Some(id), Some(ref db)) = (conn.id, &conn.database) {
+                    if !db.is_empty() {
+                        if let Ok(Some(cred)) = state
+                            .storage
+                            .get_database_credential(&id.to_string(), db)
+                            .await
+                        {
+                            if let Some(auth_source) = cred.auth_source {
+                                if !auth_source.is_empty() {
+                                    conn.auth_source = Some(auth_source);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             conn.strip_secrets();
         }
         Ok(conns)
@@ -324,53 +402,27 @@ impl ConnectionService {
     pub async fn get_connection(state: &AppState, id: &str) -> AppResult<DbConnectionConfig> {
         tracing::debug!("Fetching single connection config: {}", id);
         let mut conn = state.storage.get_connection(id).await?;
-
-        if let Ok(key) = state.require_unlock().await {
-            Self::decrypt_connection(&mut conn, &key)?;
-        }
-        Self::mask_secrets(&mut conn);
-        Ok(conn)
-    }
-
-    pub async fn reveal_secret(
-        state: &AppState,
-        id: &str,
-        field: &str,
-    ) -> AppResult<Option<String>> {
-        let mut conn = state.storage.get_connection(id).await?;
-        if let Ok(key) = state.require_unlock().await {
-            Self::decrypt_connection(&mut conn, &key)?;
-        }
-        let value = match field {
-            "password" => conn
-                .password
+        if conn.db_type == crate::db::DbType::Mongodb
+            && conn
+                .auth_source
                 .as_ref()
-                .map(|s| s.expose_secret().to_string()),
-            "ssh_password" => conn
-                .ssh_tunnel
-                .as_ref()
-                .and_then(|s| s.password.as_ref())
-                .map(|s| s.expose_secret().to_string()),
-            "ssh_private_key" => conn
-                .ssh_tunnel
-                .as_ref()
-                .and_then(|s| s.private_key.as_ref())
-                .map(|s| s.expose_secret().to_string()),
-            "ssh_passphrase" => conn
-                .ssh_tunnel
-                .as_ref()
-                .and_then(|s| s.passphrase.as_ref())
-                .map(|s| s.expose_secret().to_string()),
-            other => {
-                return Err(crate::error::AppError::Internal(format!(
-                    "Unknown secret field: {}",
-                    other
-                )))
+                .map(|s| s.is_empty())
+                .unwrap_or(true)
+        {
+            if let Some(ref db) = conn.database {
+                if !db.is_empty() {
+                    if let Ok(Some(cred)) = state.storage.get_database_credential(id, db).await {
+                        if let Some(auth_source) = cred.auth_source {
+                            if !auth_source.is_empty() {
+                                conn.auth_source = Some(auth_source);
+                            }
+                        }
+                    }
+                }
             }
-        };
-
+        }
         conn.strip_secrets();
-        Ok(value)
+        Ok(conn)
     }
 
     pub async fn delete_connection(state: &AppState, id: &str) -> AppResult<()> {
@@ -385,12 +437,7 @@ impl ConnectionService {
     ) -> AppResult<Option<crate::models::DatabaseCredential>> {
         let mut cred = state.storage.get_database_credential(id, database).await?;
         if let Some(cred) = cred.as_mut() {
-            if let Ok(key) = state.get_decryption_key().await {
-                let _ = Self::decrypt_database_credential(cred, &key);
-            }
-            if cred.password.is_some() {
-                cred.password = Some(secrecy::SecretString::from(REDACTED));
-            }
+            cred.password = None;
             cred.password_enc = None;
             cred.password_nonce = None;
         }
@@ -432,13 +479,12 @@ impl ConnectionService {
 
         if keep_password {
             if let Some(existing) = existing.as_mut() {
+                cred.password = existing.password.take();
                 cred.password_enc = existing.password_enc.take();
                 cred.password_nonce = existing.password_nonce.take();
             }
-        } else {
-            if let Ok(key) = state.get_decryption_key().await {
-                Self::encrypt_database_credential(&mut cred, &key)?;
-            }
+        } else if let Ok(key) = state.get_decryption_key().await {
+            Self::encrypt_database_credential(&mut cred, &key)?;
         }
 
         state.storage.save_database_credential(&cred).await
@@ -475,10 +521,24 @@ impl ConnectionService {
             if let Ok(key) = state.get_decryption_key().await {
                 let _ = Self::decrypt_database_credential(cred, &key);
             }
-            config.user = cred.user.clone();
-            config.password = cred.password.clone();
+            let cred_has_password = cred
+                .password
+                .as_ref()
+                .map(|p| !p.expose_secret().is_empty())
+                .unwrap_or(false);
+            if cred_has_password {
+                config.user = cred.user.clone();
+                config.password = cred.password.clone();
+                config.auth_enabled = Some(true);
+            }
             if let Some(ref auth_source) = cred.auth_source {
-                if !auth_source.is_empty() {
+                if !auth_source.is_empty()
+                    && config
+                        .auth_source
+                        .as_ref()
+                        .map(|s| s.is_empty())
+                        .unwrap_or(true)
+                {
                     config.auth_source = Some(auth_source.clone());
                 }
             }
@@ -498,9 +558,35 @@ impl ConnectionService {
             config.auth_enabled = Some(true);
         }
 
+        let incoming_has_new_password = !Self::is_blank_or_redacted(&config.password);
+
         Self::merge_sensitive_data(state, &mut config).await;
 
-        Self::apply_database_credential(state, &mut config).await?;
+        if !incoming_has_new_password {
+            Self::apply_database_credential(state, &mut config).await?;
+        } else if config.db_type == crate::db::DbType::Mongodb
+            && config
+                .auth_source
+                .as_ref()
+                .map(|s| s.is_empty())
+                .unwrap_or(true)
+        {
+            if let (Some(id), Some(ref db)) = (config.id, &config.database) {
+                if !db.is_empty() {
+                    if let Ok(Some(cred)) = state
+                        .storage
+                        .get_database_credential(&id.to_string(), db)
+                        .await
+                    {
+                        if let Some(auth_source) = cred.auth_source {
+                            if !auth_source.is_empty() {
+                                config.auth_source = Some(auth_source);
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         tracing::info!(
             "Attempting to connect to: {} ({:?})",

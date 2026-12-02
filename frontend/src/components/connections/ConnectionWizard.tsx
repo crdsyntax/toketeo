@@ -194,42 +194,42 @@ export function ConnectionWizard({ onClose, onSave }: ConnectionWizardProps) {
                   <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Connection Name</label>
                   <input value={name} onChange={(e) => setName(e.target.value)}
                     placeholder={`${ENGINE_MAP[engine!]?.name || 'Database'} - ${host}`}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                    className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]" />
                 </div>
                 <div className="col-span-2">
                   <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Host</label>
                   <input value={host} onChange={(e) => setHost(e.target.value)}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                    className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all font-mono placeholder:text-[var(--muted-2)]" />
                 </div>
                 <div>
                   <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Port</label>
                   <input value={port} onChange={(e) => setPort(e.target.value)}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                    className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all font-mono" />
                 </div>
                 {engine === DatabaseType.REDIS ? (
                   <div>
                     <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Database (0-15)</label>
                     <input value={database} onChange={(e) => setDatabase(e.target.value)} placeholder="0"
-                      className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                      className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]" />
                   </div>
                 ) : (
                   <div>
                     <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Database</label>
                     <input value={database} onChange={(e) => setDatabase(e.target.value)}
-                      className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                      className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]" />
                   </div>
                 )}
                 {engine !== DatabaseType.REDIS && (
                   <div>
                     <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Username</label>
                     <input value={user} onChange={(e) => setUser(e.target.value)}
-                      className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                      className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]" />
                   </div>
                 )}
                 <div className={engine === DatabaseType.REDIS ? 'col-span-2' : ''}>
                   <label className="text-[var(--ch-text-10)] font-medium text-muted-foreground mb-1 block">Password {engine === DatabaseType.REDIS ? '(optional)' : ''}</label>
                   <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={engine === DatabaseType.REDIS ? '(none)' : ''}
-                    className="w-full text-xs bg-muted border border-border rounded-lg px-3 py-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary" />
+                    className="w-full h-9 text-xs bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]" />
                 </div>
               </div>
             </div>

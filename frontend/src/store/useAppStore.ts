@@ -156,7 +156,7 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      theme: 'dark',
+      theme: 'light',
       setTheme: (theme) => set({ theme }),
       lightColors: null,
       setLightColors: (colors) => set(() => ({
@@ -180,13 +180,13 @@ export const useAppStore = create<AppState>()(
       setEditorTabSize: (editorTabSize) => set({ editorTabSize }),
       editorMinimap: false,
       setEditorMinimap: (editorMinimap) => set({ editorMinimap }),
-      uiFontFamily: "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif",
+      uiFontFamily: "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
       setUiFontFamily: (uiFontFamily) => set({ uiFontFamily }),
-      uiFontSize: 13,
+      uiFontSize: 12.5,
       setUiFontSize: (uiFontSize) => set({ uiFontSize }),
-      borderRadius: 6,
+      borderRadius: 10,
       setBorderRadius: (borderRadius) => set({ borderRadius }),
-      accentPalette: 'emerald',
+      accentPalette: 'toketeo',
       setAccentPalette: (accentPalette) => set({ accentPalette }),
       accessToken: null,
       setAccessToken: (accessToken) => set({ accessToken }),
@@ -377,9 +377,10 @@ export const useAppStore = create<AppState>()(
       miniToasts: {},
       setMiniToast: (id, msg) => {
         set((state) => ({ miniToasts: { ...state.miniToasts, [id]: msg } }), false)
+        const duration = msg.type === 'error' ? 6000 : 3000
         setTimeout(() => {
           set((state) => ({ miniToasts: { ...state.miniToasts, [id]: null } }), false)
-        }, 3000)
+        }, duration)
       },
       clearMiniToast: (id) => set((state) => ({ miniToasts: { ...state.miniToasts, [id]: null } }), false),
       connectionErrors: {},
@@ -430,7 +431,7 @@ export const useAppStore = create<AppState>()(
         ),
         queryHistory: state.queryHistory,
       }),
-      version: 5,
+      version: 6,
       migrate: (persistedState: unknown, version: number) => {
         const persisted = persistedState as Record<string, unknown> & { version?: number };
         if (version < 1) {
@@ -472,6 +473,12 @@ export const useAppStore = create<AppState>()(
                 database: tab.database || '',
               }
             }
+          }
+        }
+        if (version < 6) {
+          const currentFont = persisted.uiFontFamily as string | undefined
+          if (!currentFont || currentFont.includes("Inter, 'Segoe UI'")) {
+            persisted.uiFontFamily = "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
           }
         }
         return persisted as unknown as AppState

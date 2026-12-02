@@ -423,6 +423,7 @@ impl Storage {
                 connection_id TEXT NOT NULL,
                 database TEXT NOT NULL,
                 user TEXT NOT NULL DEFAULT '',
+                password TEXT,
                 password_enc BLOB,
                 password_nonce BLOB,
                 auth_source TEXT,
@@ -431,6 +432,9 @@ impl Storage {
         )
         .execute(&pool)
         .await;
+        let _ = sqlx::query("ALTER TABLE connection_database_credentials ADD COLUMN password TEXT")
+            .execute(&pool)
+            .await;
 
         Ok(Self {
             pool,
@@ -444,6 +448,20 @@ impl Storage {
 
     pub fn get_master_key(&self) -> Option<[u8; 32]> {
         *self.master_key.read().unwrap()
+    }
+
+    /// Number of pooled connections currently checked out by a caller.
+    pub fn active_connections(&self) -> u32 {
+        self.pool.size().saturating_sub(self.pool.num_idle() as u32)
+    }
+
+    /// Flushes the WAL into the main database before a cloud pull replaces the
+    /// file. Called only when no connection is actively checked out.
+    pub async fn checkpoint(&self) -> AppResult<()> {
+        sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     pub async fn save_audit_log(&self, entry: AuditEntry) -> AppResult<()> {
@@ -611,8 +629,7 @@ impl Storage {
             .unwrap_or("mysql")
             .to_string();
 
-        let has_encrypted = config.password_enc.is_some() || config.ssh_enc.is_some();
-        let password = if has_encrypted {
+        let password = if config.password_enc.is_some() {
             None::<String>
         } else {
             config
@@ -632,6 +649,7 @@ impl Storage {
                 port = excluded.port,
                 user = excluded.user,
                 password = CASE
+                    WHEN excluded.auth_enabled = 0 THEN NULL
                     WHEN excluded.password_enc IS NOT NULL THEN NULL
                     WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN excluded.password
                     ELSE connections.password
@@ -650,14 +668,29 @@ impl Storage {
                 max_lifetime = excluded.max_lifetime,
                 keep_alive = excluded.keep_alive,
                 metadata_cache_ttl = excluded.metadata_cache_ttl,
-                ssh = CASE
-                    WHEN excluded.ssh IS NOT NULL THEN excluded.ssh
-                    ELSE connections.ssh
+                ssh = excluded.ssh,
+                password_enc = CASE
+                    WHEN excluded.auth_enabled = 0 THEN NULL
+                    WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN NULL
+                    WHEN excluded.password_enc IS NOT NULL THEN excluded.password_enc
+                    ELSE connections.password_enc
                 END,
-                password_enc = excluded.password_enc,
-                password_nonce = excluded.password_nonce,
-                ssh_enc = excluded.ssh_enc,
-                ssh_nonce = excluded.ssh_nonce"
+                password_nonce = CASE
+                    WHEN excluded.auth_enabled = 0 THEN NULL
+                    WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN NULL
+                    WHEN excluded.password_nonce IS NOT NULL THEN excluded.password_nonce
+                    ELSE connections.password_nonce
+                END,
+                ssh_enc = CASE
+                    WHEN excluded.ssh IS NULL THEN NULL
+                    WHEN excluded.ssh_enc IS NOT NULL THEN excluded.ssh_enc
+                    ELSE connections.ssh_enc
+                END,
+                ssh_nonce = CASE
+                    WHEN excluded.ssh IS NULL THEN NULL
+                    WHEN excluded.ssh_nonce IS NOT NULL THEN excluded.ssh_nonce
+                    ELSE connections.ssh_nonce
+                END"
         )
         .bind(&id)
         .bind(&config.name)
@@ -810,7 +843,7 @@ impl Storage {
         database: &str,
     ) -> AppResult<Option<crate::models::DatabaseCredential>> {
         let row = sqlx::query(
-            "SELECT connection_id, database, user, password_enc, password_nonce, auth_source
+            "SELECT connection_id, database, user, password, password_enc, password_nonce, auth_source
              FROM connection_database_credentials
              WHERE connection_id = ? AND database = ?",
         )
@@ -826,7 +859,14 @@ impl Storage {
                 .unwrap_or_else(|_| uuid::Uuid::nil()),
             database: r.get::<String, _>("database"),
             user: r.get::<String, _>("user"),
-            password: None,
+            password: r
+                .try_get::<Option<String>, _>("password")
+                .unwrap_or(None)
+                .map(|mut s| {
+                    let secret = secrecy::SecretString::from(s.as_str());
+                    s.zeroize();
+                    secret
+                }),
             auth_source: r
                 .try_get::<Option<String>, _>("auth_source")
                 .unwrap_or(None),
@@ -844,19 +884,40 @@ impl Storage {
         cred: &crate::models::DatabaseCredential,
     ) -> AppResult<()> {
         let id = cred.connection_id.to_string();
+        let password = if cred.password_enc.is_some() {
+            None::<String>
+        } else {
+            cred.password
+                .as_ref()
+                .map(|p| p.expose_secret().to_string())
+        };
         sqlx::query(
             "INSERT INTO connection_database_credentials
-                (connection_id, database, user, password_enc, password_nonce, auth_source)
-             VALUES (?, ?, ?, ?, ?, ?)
+                (connection_id, database, user, password, password_enc, password_nonce, auth_source)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(connection_id, database) DO UPDATE SET
                 user = excluded.user,
-                password_enc = excluded.password_enc,
-                password_nonce = excluded.password_nonce,
+                password = CASE
+                    WHEN excluded.password_enc IS NOT NULL THEN NULL
+                    WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN excluded.password
+                    ELSE connection_database_credentials.password
+                END,
+                password_enc = CASE
+                    WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN NULL
+                    WHEN excluded.password_enc IS NOT NULL THEN excluded.password_enc
+                    ELSE connection_database_credentials.password_enc
+                END,
+                password_nonce = CASE
+                    WHEN excluded.password IS NOT NULL AND excluded.password != '' THEN NULL
+                    WHEN excluded.password_nonce IS NOT NULL THEN excluded.password_nonce
+                    ELSE connection_database_credentials.password_nonce
+                END,
                 auth_source = excluded.auth_source",
         )
         .bind(id)
         .bind(&cred.database)
         .bind(&cred.user)
+        .bind(password)
         .bind(&cred.password_enc)
         .bind(&cred.password_nonce)
         .bind(&cred.auth_source)

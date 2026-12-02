@@ -96,12 +96,12 @@ function ProcessTable({ conn, entries, onKill }: {
   }
 
   return (
-    <div className="flex-1 min-h-0 overflow-auto border border-border rounded-md bg-surface shadow-sm">
+    <div className="flex-1 min-h-0 overflow-auto border border-[var(--border-soft)] rounded-[var(--radius)] bg-[var(--panel)] shadow-sm">
       <table className="w-full text-sm text-left border-collapse">
-        <thead className="sticky top-0 z-10 bg-muted">
-          <tr className="border-b border-border">
-            <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-muted-foreground whitespace-nowrap">ID</th>
-            <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-muted-foreground whitespace-nowrap">User</th>
+        <thead className="sticky top-0 z-10 bg-[var(--panel-2)]">
+          <tr className="border-b border-[var(--border-soft)]">
+            <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-[var(--muted)] whitespace-nowrap">ID</th>
+            <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-[var(--muted)] whitespace-nowrap">User</th>
             <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-muted-foreground whitespace-nowrap">DB</th>
             <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-muted-foreground whitespace-nowrap">Command</th>
             <th className="px-3 py-2.5 font-bold uppercase tracking-wider text-[var(--ch-text-9)] text-muted-foreground whitespace-nowrap">Time</th>
@@ -325,7 +325,7 @@ function InnodbView({ status }: { status: InnoDbStatus | undefined }) {
           const st = levelStyles[ind.level]
           return (
             <Tooltip key={ind.id} content={ind.hint} side="top">
-              <div className="p-3 rounded-lg border border-border bg-surface shadow-sm cursor-help">
+              <div className="p-3 rounded-[var(--radius)] border border-[var(--border-soft)] bg-[var(--panel)] shadow-sm cursor-help hover:border-[var(--border)] transition-colors">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[var(--ch-text-9)] font-bold uppercase tracking-wider text-muted-foreground">
                     {ind.label}
@@ -469,7 +469,7 @@ export default function MonitorPage() {
               const c = connections.find((x: Connection) => x.id === e.target.value)
               if (c) setActiveConnection(c)
             }}
-            className="bg-muted border border-border rounded-md px-3 py-1.5 text-sm focus:ring-1 focus:ring-primary focus:outline-none"
+            className="h-9 bg-[var(--panel)] border border-[var(--border)] text-[var(--text-h)] rounded-[var(--radius-sm)] px-3 text-xs focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] focus:outline-none cursor-pointer"
           >
             {connections.map((c: Connection) => (
               <option key={c.id} value={c.id} disabled={!supportsMonitoring(c)}>
@@ -481,44 +481,46 @@ export default function MonitorPage() {
           <button
             onClick={() => setAutoRefresh((v) => !v)}
             className={cn(
-              'flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors',
+              'h-9 flex items-center gap-2 px-3 rounded-[var(--radius-sm)] border text-xs font-medium transition-colors',
               autoRefresh
-                ? 'bg-accent-muted text-accent border-accent/30'
-                : 'border-border hover:bg-muted text-muted-foreground'
+                ? 'bg-[var(--surface-active)] text-[var(--accent)] border-[var(--border)]'
+                : 'border-[var(--border-soft)] hover:bg-[var(--surface-hover)] text-[var(--muted)]'
             )}
             title={autoRefresh ? 'Auto-refresh every 3s' : 'Auto-refresh off'}
           >
-            <RefreshCw className={cn('w-4 h-4', autoRefresh && 'animate-[spin_4s_linear_infinite]')} />
+            <RefreshCw className={cn('w-3.5 h-3.5', autoRefresh && 'animate-[spin_4s_linear_infinite]')} />
             Auto
           </button>
 
           <button
             onClick={refresh}
             disabled={activeQuery.isFetching}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors text-sm font-medium disabled:opacity-50"
+            className="h-9 flex items-center gap-2 px-3 rounded-[var(--radius-sm)] border border-[var(--border-soft)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)] transition-colors text-xs font-medium disabled:opacity-50 text-[var(--muted)]"
           >
-            <RefreshCw className={cn('w-4 h-4', activeQuery.isFetching && 'animate-spin')} />
+            <RefreshCw className={cn('w-3.5 h-3.5', activeQuery.isFetching && 'animate-spin')} />
             Refresh
           </button>
         </div>
       </div>
 
       {conn.environment?.toLowerCase() === 'production' && tab !== 'innodb' && (
-        <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-destructive/30 bg-destructive/10 text-destructive text-xs font-bold uppercase tracking-wider shrink-0">
+        <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--radius-sm)] border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] text-[var(--danger)] text-xs font-bold uppercase tracking-wider shrink-0">
           <Skull className="w-4 h-4" />
           Production — killing a query interrupts the application. Confirm each kill.
         </div>
       )}
 
       <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-1 p-0.5 bg-muted rounded-lg border border-border">
+        <div className="flex items-center gap-1 p-0.5 bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border-soft)]">
           {tabs.map((t) => (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
-                tab === t.key ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius-xs)] text-xs font-medium transition-all duration-150',
+                tab === t.key
+                  ? 'bg-[var(--surface-active)] text-[var(--accent)] border border-[var(--border-soft)] shadow-sm font-semibold'
+                  : 'text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--panel)]'
               )}
             >
               <t.icon className="w-3.5 h-3.5" />

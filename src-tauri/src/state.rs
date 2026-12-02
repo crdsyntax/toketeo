@@ -1,5 +1,6 @@
 use crate::application::assistant::context::schema_engine::SchemaEngine;
 use crate::application::assistant::tools::tool_engine::ToolEngine;
+use crate::application::cloud_sync::CloudSync;
 use crate::application::script::runner::ScriptPromptStore;
 use crate::application::session_service::ConnectionSession;
 use crate::db::{DbDriver, DbType};
@@ -68,6 +69,7 @@ pub struct AppState {
     pub tool_engine: ToolEngine,
     pub script_store: ScriptPromptStore,
     pub knowledge_vectors: Arc<crate::application::assistant::knowledge::VectorIndex>,
+    pub cloud_sync: Arc<std::sync::RwLock<Option<CloudSync>>>,
 }
 
 impl AppState {
@@ -91,6 +93,20 @@ impl AppState {
             knowledge_vectors: Arc::new(
                 crate::application::assistant::knowledge::VectorIndex::default(),
             ),
+            cloud_sync: Arc::new(std::sync::RwLock::new(None)),
+        }
+    }
+
+    pub fn set_cloud_sync(&self, cloud: CloudSync) {
+        *self.cloud_sync.write().unwrap() = Some(cloud);
+    }
+
+    /// Marks local state as dirty so an enabled auto-sync schedules a
+    /// debounced push. No-op in local mode.
+    pub fn note_cloud_write(&self) {
+        let cloud = self.cloud_sync.read().unwrap().clone();
+        if let Some(cloud) = cloud {
+            cloud.note_local_write();
         }
     }
 

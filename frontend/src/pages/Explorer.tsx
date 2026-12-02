@@ -107,10 +107,10 @@ export default function Explorer() {
                 onClick={() => switchExplorerConnection(conn)}
                 title={isActive ? `${conn.name} (active)` : `Switch to ${conn.name}`}
                 className={cn(
-                  'flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors',
+                  'flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] text-xs font-medium whitespace-nowrap transition-all duration-150',
                   isActive
-                    ? 'bg-accent-muted ring-1 ring-accent/30 text-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'bg-[var(--surface-active)] text-[var(--accent)] border border-[var(--border-soft)] shadow-sm font-semibold'
+                    : 'text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]',
                 )}
               >
                 <span className={cn('flex items-center justify-center w-5 h-5 rounded', config.bgClass)}>

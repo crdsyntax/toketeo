@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Loader2, RotateCcw, SkipForward, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, RotateCcw, SkipForward, XCircle, Table2 } from 'lucide-react';
 import type { ScriptLiveStatement } from '@/services/query.service';
 import { cn } from '@/lib/utils';
 
@@ -6,6 +6,7 @@ interface ScriptLivePanelProps {
   statements: ScriptLiveStatement[] | null;
   running: boolean;
   onShowSummary: () => void;
+  onClose?: () => void;
 }
 
 const PHASE_META: Record<ScriptLiveStatement['phase'], { label: string; icon: typeof Clock; className: string }> = {
@@ -18,7 +19,7 @@ const PHASE_META: Record<ScriptLiveStatement['phase'], { label: string; icon: ty
 
 
 
-export function ScriptLivePanel({ statements, running, onShowSummary }: ScriptLivePanelProps) {
+export function ScriptLivePanel({ statements, running, onShowSummary, onClose }: ScriptLivePanelProps) {
   if (!statements) return null;
 
   const counts = {
@@ -45,13 +46,25 @@ export function ScriptLivePanel({ statements, running, onShowSummary }: ScriptLi
         {counts.failed > 0 && <span className="text-red-500 font-semibold">{counts.failed} failed</span>}
         {counts.skipped > 0 && <span className="text-yellow-500 font-semibold">{counts.skipped} skipped</span>}
         {!running && (
-          <button
-            onClick={onShowSummary}
-            className="ml-auto font-bold text-primary hover:text-primary/80 flex items-center gap-1"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Ver resumen
-          </button>
+          <div className="ml-auto flex items-center gap-3">
+            <button
+              onClick={onShowSummary}
+              className="font-bold text-primary hover:text-primary/80 flex items-center gap-1"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Ver resumen
+            </button>
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-xs)] border border-border text-foreground hover:bg-muted/40 font-medium transition-colors"
+                title="Volver a la tabla de resultados"
+              >
+                <Table2 className="w-3 h-3 text-[var(--accent)]" />
+                <span>Ver tabla</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 

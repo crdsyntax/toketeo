@@ -1,69 +1,86 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { EditorView } from '@codemirror/view';
-import { oneDark } from '@codemirror/theme-one-dark';
 
-export const mongoShellHighlightStyle = HighlightStyle.define([
-  { tag: t.keyword, color: '#C792EA', fontWeight: 'bold' },
-  { tag: t.function(t.variableName), color: '#82AAFF' },
-  { tag: t.typeName, color: '#FF5370', fontWeight: 'bold' },
-  { tag: t.className, color: '#FFCB6B' },
-  { tag: t.bool, color: '#F78C6C' },
-  { tag: t.null, color: '#F78C6C' },
-  { tag: t.number, color: '#F78C6C' },
-  { tag: t.string, color: '#C3E88D' },
-  { tag: t.string, color: '#C3E88D' },
-  { tag: t.escape, color: '#FFCB6B' },
-  { tag: t.comment, color: '#546E7A', fontStyle: 'italic' },
-  { tag: t.propertyName, color: '#B2CCD6' },
-  { tag: t.punctuation, color: '#89DDFF' },
-  { tag: t.bracket, color: '#89DDFF' },
-  { tag: t.name, color: '#EEFFFF' },
+export const draculaHighlightStyle = HighlightStyle.define([
+  { tag: t.keyword, color: '#ff79c6', fontWeight: 'bold' },
+  { tag: t.function(t.variableName), color: '#50fa7b' },
+  { tag: t.typeName, color: '#8be9fd', fontWeight: 'bold' },
+  { tag: t.className, color: '#8be9fd' },
+  { tag: t.bool, color: '#bd93f9' },
+  { tag: t.null, color: '#bd93f9' },
+  { tag: t.number, color: '#bd93f9' },
+  { tag: t.string, color: '#f1fa8c' },
+  { tag: t.escape, color: '#ff79c6' },
+  { tag: t.comment, color: '#6272a4', fontStyle: 'italic' },
+  { tag: t.propertyName, color: '#f8f8f2' },
+  { tag: t.punctuation, color: '#f8f8f2' },
+  { tag: t.bracket, color: '#f8f8f2' },
+  { tag: t.name, color: '#f8f8f2' },
 ]);
 
-const mongoShellEditorTheme = EditorView.theme(
+export const draculaEditorTheme = EditorView.theme(
   {
     '&': {
-      backgroundColor: '#0a0a0a',
-      color: '#EEFFFF',
+      backgroundColor: '#1e1f29',
+      color: '#f8f8f2',
       height: '100%',
       fontSize: '13px',
     },
     '.cm-content': {
-      caretColor: '#EEFFFF',
-      fontFamily: 'var(--font-mono, Consolas, monospace)',
+      caretColor: '#f8f8f2',
+      fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)',
     },
     '.cm-cursor, .cm-dropCursor': {
-      borderLeftColor: '#EEFFFF',
+      borderLeftColor: '#f8f8f2',
     },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
-      backgroundColor: '#264F78',
+      backgroundColor: '#44475a',
     },
     '.cm-activeLine': {
       backgroundColor: 'rgba(255, 255, 255, 0.04)',
     },
     '.cm-gutters': {
-      backgroundColor: '#0a0a0a',
-      color: '#676E95',
-      border: 'none',
+      backgroundColor: '#1e1f29',
+      color: '#6272a4',
+      borderRight: '1px solid #363946',
     },
     '.cm-activeLineGutter': {
-      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+      color: '#f8f8f2',
     },
   },
   { dark: true },
 );
 
-export const mongoShellTheme = [mongoShellEditorTheme, syntaxHighlighting(mongoShellHighlightStyle)];
+export const mongoShellHighlightStyle = HighlightStyle.define([
+  { tag: t.keyword, color: '#ff79c6', fontWeight: 'bold' },
+  { tag: t.function(t.variableName), color: '#50fa7b' },
+  { tag: t.typeName, color: '#8be9fd', fontWeight: 'bold' },
+  { tag: t.className, color: '#8be9fd' },
+  { tag: t.bool, color: '#bd93f9' },
+  { tag: t.null, color: '#bd93f9' },
+  { tag: t.number, color: '#bd93f9' },
+  { tag: t.string, color: '#f1fa8c' },
+  { tag: t.escape, color: '#ff79c6' },
+  { tag: t.comment, color: '#6272a4', fontStyle: 'italic' },
+  { tag: t.propertyName, color: '#f8f8f2' },
+  { tag: t.punctuation, color: '#8be9fd' },
+  { tag: t.bracket, color: '#8be9fd' },
+  { tag: t.name, color: '#f8f8f2' },
+]);
 
-export const vsDarkTheme = oneDark;
+export const mongoShellTheme = [draculaEditorTheme, syntaxHighlighting(mongoShellHighlightStyle)];
+
+export const vsDarkTheme = [draculaEditorTheme, syntaxHighlighting(draculaHighlightStyle)];
 
 export const bracketMatchingTheme = EditorView.theme({
   '.cm-matchingBracket': {
-    backgroundColor: 'rgba(137, 221, 255, 0.2)',
-    outline: '1px solid #89DDFF',
+    backgroundColor: 'rgba(189, 147, 249, 0.25)',
+    outline: '1px solid #bd93f9',
   },
   '.cm-nonmatchingBracket': {
-    backgroundColor: 'rgba(255, 83, 112, 0.2)',
+    backgroundColor: 'rgba(255, 85, 85, 0.25)',
+    outline: '1px solid #ff5555',
   },
 });

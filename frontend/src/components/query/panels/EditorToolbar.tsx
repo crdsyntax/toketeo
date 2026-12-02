@@ -76,8 +76,8 @@ export function EditorToolbar({
   };
 
   return (
-    <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-muted/10 h-12 shrink-0">
-      <div className="flex items-center gap-2">
+    <div className="flex items-center justify-between px-3 py-1.5 border-b border-[var(--border-soft)] bg-[var(--bg-chrome)] h-11 shrink-0">
+      <div className="flex items-center gap-1.5">
         <input
           type="file"
           ref={fileInputRef}
@@ -89,7 +89,7 @@ export function EditorToolbar({
         <div className="flex items-center">
           <button
             onClick={() => onNew()}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted rounded-l-md transition-all"
+            className="flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] rounded-l-[var(--radius-sm)] transition-all"
             title="Create a new query tab"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -97,7 +97,7 @@ export function EditorToolbar({
           </button>
           <button
             onClick={() => onNewWithConnection()}
-            className="flex items-center px-1 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted rounded-r-md transition-all border-l border-border"
+            className="flex items-center h-8 px-1.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] rounded-r-[var(--radius-sm)] transition-all border-l border-[var(--border-soft)]"
             title="New Script with connection and database"
           >
             <span className="text-[var(--ch-text-10)] leading-none">▼</span>
@@ -106,28 +106,28 @@ export function EditorToolbar({
 
         <button
           onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted rounded-none transition-all"
+          className="flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] rounded-[var(--radius-sm)] transition-all"
           title="Open a local SQL or text file"
         >
           <FileUp className="w-3.5 h-3.5" />
-          Open Script
+          Open
         </button>
 
         <button
           onClick={onSave}
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted rounded-none transition-all"
+          className="flex items-center gap-1.5 h-8 px-2.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--text-h)] hover:bg-[var(--surface-active)] rounded-[var(--radius-sm)] transition-all"
           title="Save the current script as a file"
         >
           <Save className="w-3.5 h-3.5" />
-          Save Script
+          Save
         </button>
 
-        <div className="w-[1px] h-4 bg-border mx-2" />
+        <div className="w-[1px] h-4 bg-[var(--border-soft)] mx-1" />
 
         <select
           value={currentConnectionId || ''}
           onChange={(e) => onConnectionChange(e.target.value)}
-          className="appearance-none bg-background border border-border text-foreground px-3 py-1 rounded text-xs font-bold mr-2 outline-none cursor-pointer hover:border-primary/50 transition-colors"
+          className="h-8 bg-[var(--panel)] border border-[var(--border-soft)] text-[var(--text-h)] px-2.5 rounded-[var(--radius-sm)] text-xs font-medium mr-1 outline-none cursor-pointer hover:border-[var(--border)] focus:ring-1 focus:ring-[var(--accent)] transition-colors"
           title="Connection for this query tab"
         >
           <option value="">No connection</option>
@@ -135,7 +135,7 @@ export function EditorToolbar({
         </select>
 
         {connections.find(c => c.id === currentConnectionId)?.readOnly && (
-          <span className="px-2 py-1 bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[var(--ch-text-10)] font-bold tracking-widest uppercase rounded mr-2 flex items-center select-none">
+          <span className="px-1.5 py-0.5 bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] text-[var(--warn)] border border-[color-mix(in_srgb,var(--warn)_35%,transparent)] text-[var(--ch-text-9)] font-bold tracking-wider uppercase rounded mr-1 flex items-center select-none">
             Read-Only
           </span>
         )}
@@ -143,7 +143,7 @@ export function EditorToolbar({
         <button
           onClick={() => onExecute()}
           disabled={isExecuting}
-          className="flex items-center gap-2 bg-[var(--ch-primary,var(--primary))] hover:opacity-90 text-primary-foreground px-4 py-1.5 rounded-[var(--ch-radius,6px)] font-bold shadow-sm transition-all disabled:opacity-50 disabled:hover:opacity-50 [font-family:var(--ch-ui-font-family,inherit)] [font-size:var(--ch-ui-font-size,0.75rem)]"
+          className="h-8 flex items-center gap-1.5 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white px-3.5 rounded-[var(--radius-sm)] font-semibold shadow-[0_4px_14px_-2px_rgba(21,112,239,0.4)] hover:shadow-[0_6px_16px_-2px_rgba(21,112,239,0.5)] font-display transition-all disabled:opacity-50 text-xs select-none"
           title="Execute the entire script (Run All)"
         >
           {isExecuting ? (
@@ -155,22 +155,22 @@ export function EditorToolbar({
         </button>
 
         {executionTime !== undefined && !isExecuting && (
-          <span className="text-xs font-bold text-emerald-400 font-mono">
-            Time: {formatMs(executionTime)}
+          <span className="text-xs font-bold text-emerald-400 font-mono ml-1">
+            {formatMs(executionTime)}
           </span>
         )}
 
         {isExecuting && (
           <button
             onClick={onCancel}
-            className="flex items-center gap-2 bg-destructive/10 text-destructive border border-destructive/20 px-3 py-1.5 rounded-full text-xs font-bold hover:bg-destructive/20 transition-colors shadow-sm"
+            className="h-8 flex items-center gap-1.5 bg-[color-mix(in_srgb,var(--danger)_15%,transparent)] text-[var(--danger)] border border-[color-mix(in_srgb,var(--danger)_35%,transparent)] px-2.5 rounded-[var(--radius-sm)] text-xs font-semibold hover:bg-[color-mix(in_srgb,var(--danger)_25%,transparent)] transition-colors shadow-sm"
           >
             <Square className="w-3 h-3 fill-current" /> Stop
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-1 p-0.5 bg-muted/30 rounded-lg border border-border/50">
+      <div className="flex items-center gap-1 p-0.5 bg-[var(--bg)] rounded-[var(--radius-sm)] border border-[var(--border-soft)]">
         <button
           onClick={() => {
             if (query) navigator.clipboard.writeText(query).catch(() => undefined);

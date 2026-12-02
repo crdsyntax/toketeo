@@ -237,6 +237,11 @@ export function useQueryEditor() {
   const [lastScriptSql, setLastScriptSql] = useState<string[]>([])
   const activeScriptRunIdRef = useRef<string | null>(null)
 
+  useEffect(() => {
+    setScriptLive(null)
+    setScriptSummary(null)
+  }, [activeTabId])
+
   const [openTransaction, setOpenTransaction] = useState<{ connectionId: string; startedAt: number } | null>(null)
 
   const draggingRef = useRef<{ startX: number; startY: number; startPos: { x: number; y: number } } | null>(null)
@@ -630,6 +635,8 @@ export function useQueryEditor() {
           void handleRunScript(statements, raw);
           return;
         }
+        setScriptLive(null);
+        setScriptSummary(null);
         const isSelect = /^\s*(SELECT|WITH|SHOW|DESCRIBE|EXPLAIN|CALL)\b/i.test(sql);
         if (page > 1 && !isSelect) {
           updateTabResults(activeTab.id, {
@@ -786,6 +793,8 @@ export function useQueryEditor() {
     setSafeDeleteSuggestion(null)
     setSqlFixSuggestion(null)
     setSqlFixLoading(false)
+    setScriptLive(null)
+    setScriptSummary(null)
 
     const fullText = view.state.doc.toString()
     const mainSel = view.state.selection.main
@@ -1481,6 +1490,7 @@ export function useQueryEditor() {
     scriptResponding,
     respondScriptPrompt,
     scriptLive,
+    setScriptLive,
     lastScriptSql,
     openTransaction,
     handleCommit,

@@ -6,13 +6,13 @@ export type { CardProps, CardElevation } from '@/types/ui'
 
 export function Card({ elevation = 'flat', className, children, ...props }: CardProps) {
   const elevations = {
-    flat: 'bg-surface border border-border',
-    raised: 'bg-surface-elevated border border-border shadow-sm',
-    overlay: 'bg-surface-elevated border border-border shadow-lg',
+    flat: 'bg-[var(--panel)] border border-[var(--border-soft)]',
+    raised: 'bg-[var(--panel)] border border-[var(--border-soft)] shadow-md',
+    overlay: 'bg-[var(--panel-2)] border border-[var(--border)] shadow-xl',
   }
 
   return (
-    <div className={cn('rounded-lg', elevations[elevation], className)} {...props}>
+    <div className={cn('rounded-[var(--radius)] overflow-hidden', elevations[elevation], className)} {...props}>
       {children}
     </div>
   )
@@ -20,7 +20,7 @@ export function Card({ elevation = 'flat', className, children, ...props }: Card
 
 export function CardHeader({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('px-5 py-4 border-b border-border', className)} {...props}>
+    <div className={cn('px-4 py-3 border-b border-[var(--border-soft)] bg-[var(--panel-2)] font-display font-semibold text-[var(--text-h)]', className)} {...props}>
       {children}
     </div>
   )
@@ -28,7 +28,7 @@ export function CardHeader({ className, children, ...props }: React.HTMLAttribut
 
 export function CardContent({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('px-5 py-4', className)} {...props}>
+    <div className={cn('px-4 py-3.5 text-[var(--text)]', className)} {...props}>
       {children}
     </div>
   )
@@ -36,7 +36,7 @@ export function CardContent({ className, children, ...props }: React.HTMLAttribu
 
 export function CardFooter({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn('px-5 py-3 border-t border-border flex items-center gap-2', className)} {...props}>
+    <div className={cn('px-4 py-2.5 border-t border-[var(--border-soft)] bg-[var(--surface-2)] flex items-center gap-2', className)} {...props}>
       {children}
     </div>
   )

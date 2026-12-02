@@ -99,6 +99,7 @@ export default function QueryEditor() {
     scriptResponding,
     respondScriptPrompt,
     scriptLive,
+    setScriptLive,
     openTransaction,
     handleCommit,
     handleRollback,
@@ -455,6 +456,7 @@ export default function QueryEditor() {
                 sqlFixLoading={sqlFixLoading}
                 scriptLive={scriptLive}
                 scriptLiveRunning={scriptLiveRunning}
+                onCloseScriptLive={() => setScriptLive(null)}
                 onShowScriptSummary={() => {
                   if (scriptSummary) setSeenReportId(null);
                 }}

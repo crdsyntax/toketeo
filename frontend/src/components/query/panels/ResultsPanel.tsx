@@ -55,6 +55,7 @@ interface ResultsPanelProps {
   scriptLive: ScriptLiveStatement[] | null;
   scriptLiveRunning: boolean;
   onShowScriptSummary: () => void;
+  onCloseScriptLive?: () => void;
   isMongo?: boolean;
   handleCopyCell?: (row: DbRow, column: string) => void;
 }
@@ -90,6 +91,7 @@ export function ResultsPanel({
   scriptLive,
   scriptLiveRunning,
   onShowScriptSummary,
+  onCloseScriptLive,
   isMongo = false,
   handleCopyCell,
 }: ResultsPanelProps) {
@@ -145,6 +147,7 @@ export function ResultsPanel({
                 statements={scriptLive}
                 running={scriptLiveRunning}
                 onShowSummary={onShowScriptSummary}
+                onClose={onCloseScriptLive}
               />
               {scriptLiveRunning && (
                 <div className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background/90 border border-border shadow-sm backdrop-blur animate-in fade-in zoom-in-95 duration-150">
@@ -153,7 +156,7 @@ export function ResultsPanel({
                 </div>
               )}
             </>
-          ) : activeTab?.results && sortedRows.length > 0 ? (
+          ) : activeTab?.results && (sortedRows.length > 0 || (activeTab.results.columns && activeTab.results.columns.length > 0)) ? (
             <>
               {viewMode === 'json' ? (
                 <div className="flex-1 overflow-auto relative h-full">

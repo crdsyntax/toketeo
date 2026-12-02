@@ -16,33 +16,33 @@ export function SchemaItem({ conn, schema, isSelected, isDefault, onSelect, onTo
   return (
     <div
       className={cn(
-        'flex items-center gap-1 p-1.5 cursor-pointer rounded-sm transition-all group',
+        'flex items-center gap-2 px-2 py-1.5 cursor-pointer rounded-[var(--radius-xs)] transition-all group select-none text-xs',
         isSelected
-          ? 'bg-primary/10 text-primary border-l-2 border-primary ml-0'
-          : 'hover:bg-muted/80 hover:text-foreground border-l-2 border-transparent ml-0'
+          ? 'bg-[var(--surface-active)] text-[var(--accent)] font-semibold shadow-xs'
+          : 'text-[var(--text)] hover:text-[var(--text-h)] hover:bg-[var(--surface-hover)]'
       )}
       onDoubleClick={() => onSelect(conn, schema)}
       onContextMenu={(e) => onContextMenu?.(e, conn, schema)}
       title="Double click to explore schema"
     >
       {isSelected ? (
-        <Check className="w-3 h-3 text-primary shrink-0" />
+        <Check className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
       ) : (
-        <Database className="w-3 h-3 text-muted-foreground/60 group-hover:text-foreground transition-colors shrink-0" />
+        <Database className="w-3.5 h-3.5 text-[var(--muted-2)] group-hover:text-[var(--text-h)] transition-colors shrink-0" />
       )}
-      <span className={cn('font-mono truncate flex-1', isSelected && 'font-semibold')}>
+      <span className="font-mono truncate flex-1">
         {schema}
       </span>
       {onToggleDefault && (
         <button
           onClick={(e) => { e.stopPropagation(); onToggleDefault(conn, schema) }}
           className={cn(
-            'p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100 shrink-0',
-            isDefault ? 'opacity-100 text-amber-400 hover:text-amber-300' : 'text-muted-foreground/40 hover:text-amber-400',
+            'p-0.5 rounded transition-colors shrink-0',
+            isDefault ? 'opacity-100 text-amber-500' : 'opacity-0 group-hover:opacity-100 text-[var(--muted-2)]/50 hover:text-amber-500',
           )}
           title={isDefault ? 'Remove default' : 'Set as default database'}
         >
-          <Star className="w-3 h-3" fill={isDefault ? 'currentColor' : 'none'} />
+          <Star className="w-3.5 h-3.5" fill={isDefault ? 'currentColor' : 'none'} />
         </button>
       )}
     </div>

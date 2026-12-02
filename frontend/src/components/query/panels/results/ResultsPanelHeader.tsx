@@ -79,25 +79,25 @@ export function ResultsPanelHeader({
   };
 
   return (
-    <div className="h-9 border-b border-border bg-background/80 backdrop-blur flex justify-between items-center px-3 select-none shrink-0 relative overflow-visible" style={{ zIndex: 40 }}>
+    <div className="h-9 border-b border-[var(--border-soft)] bg-[var(--bg-chrome)] flex justify-between items-center px-3 select-none shrink-0 relative overflow-visible" style={{ zIndex: 40 }}>
       <div className="flex items-center gap-2">
         <button
           onClick={() => togglePanel('results')}
-          className="p-1 hover:bg-muted text-muted-foreground hover:text-foreground rounded transition-colors"
+          className="p-1 hover:bg-[var(--surface-active)] text-[var(--muted)] hover:text-[var(--text-h)] rounded transition-colors"
         >
           {isResultsPanelVisible ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
-        <h3 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-          <Table2 className="w-3.5 h-3.5 text-muted-foreground" />
+        <h3 className="text-xs font-semibold text-[var(--text-h)] flex items-center gap-1.5">
+          <Table2 className="w-3.5 h-3.5 text-[var(--muted-2)]" />
           <span>Query Result Grid</span>
           {activeTab?.results && isResultsPanelVisible && (
-            <span className="font-normal text-muted-foreground">
+            <span className="font-normal text-[var(--muted)]">
               ({sortedRows.length} rows returned)
             </span>
           )}
           {activeTab?.status === ExecutionStatus.EXECUTING && (
-            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[var(--ch-text-9)] font-medium bg-primary/10 text-primary animate-pulse">
-              <span className="w-1 h-1 rounded-full bg-primary" />
+            <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[var(--ch-text-9)] font-medium bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-[var(--accent)] animate-pulse">
+              <span className="w-1 h-1 rounded-full bg-[var(--accent)]" />
               Running...
             </span>
           )}
@@ -109,7 +109,7 @@ export function ResultsPanelHeader({
           <span
             className={cn(
               'flex items-center gap-1 font-bold text-[var(--ch-text-9)] font-mono',
-              activeTab.status === ExecutionStatus.ERROR ? 'text-red-500' : 'text-emerald-400'
+              activeTab.status === ExecutionStatus.ERROR ? 'text-[var(--danger)]' : 'text-emerald-400'
             )}
           >
             STATUS {activeTab.status === ExecutionStatus.ERROR ? 'ERROR' : '200 OK'}
@@ -117,7 +117,7 @@ export function ResultsPanelHeader({
           <div className="relative">
             <button
               onClick={(e) => { e.stopPropagation(); setShowLimitMenu(v => !v); setShowExportMenu(false); }}
-              className="flex items-center gap-1 text-[var(--ch-text-9)] font-medium text-muted-foreground hover:text-foreground bg-muted/30 hover:bg-muted px-1.5 py-0.5 rounded border border-border/40 transition-colors"
+              className="flex items-center gap-1 text-[var(--ch-text-9)] font-medium text-[var(--muted)] hover:text-[var(--text-h)] bg-[var(--bg)] hover:bg-[var(--surface-active)] px-2 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)] transition-colors"
               style={{ fontFamily: editorFontFamily }}
             >
               {currentLimitLabel}
@@ -126,8 +126,8 @@ export function ResultsPanelHeader({
             {showLimitMenu && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute right-0 top-full mt-1 min-w-[130px] rounded-lg border border-border shadow-2xl p-1 animate-in fade-in zoom-in-95 duration-100"
-                style={{ zIndex: 9999, background: 'hsl(var(--card))' }}
+                className="absolute right-0 top-full mt-1 min-w-[130px] rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--panel-2)] shadow-2xl p-1 animate-in fade-in zoom-in-95 duration-100"
+                style={{ zIndex: 9999 }}
               >
                 {LIMIT_OPTIONS.map(opt => (
                   <button
@@ -136,8 +136,8 @@ export function ResultsPanelHeader({
                     className={cn(
                       "w-full text-left text-xs px-2.5 py-1.5 rounded-md transition-colors",
                       queryLimit === opt.value
-                        ? "bg-primary/10 text-primary font-semibold"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        ? "bg-[var(--surface-active)] text-[var(--text-h)] font-semibold"
+                        : "text-[var(--muted)] hover:bg-[var(--panel)] hover:text-[var(--text-h)]"
                     )}
                   >
                     {opt.label}
@@ -148,22 +148,22 @@ export function ResultsPanelHeader({
           </div>
 
           {activeTab.results.page !== undefined && (
-            <div className="flex items-center gap-0.5 bg-muted/20 px-1 py-0.5 rounded border border-border/40">
+            <div className="flex items-center gap-0.5 bg-[var(--bg)] px-1 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)]">
               <button
                 disabled={activeTab.results.page <= 1 || activeTab.status === ExecutionStatus.EXECUTING}
                 onClick={() => handlePageChange(activeTab.results!.page! - 1)}
-                className="p-0.5 hover:bg-muted text-muted-foreground rounded disabled:opacity-30 transition-colors"
+                className="p-0.5 hover:bg-[var(--surface-active)] text-[var(--muted)] rounded disabled:opacity-30 transition-colors"
                 title="Previous Page"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
-              <span className="text-[var(--ch-text-9)] font-medium mx-0.5 text-muted-foreground" style={{ fontFamily: editorFontFamily }}>
+              <span className="text-[var(--ch-text-9)] font-medium mx-0.5 text-[var(--muted)]" style={{ fontFamily: editorFontFamily }}>
                 {activeTab.results.page}
               </span>
               <button
                 disabled={!activeTab.results.hasMore || activeTab.status === ExecutionStatus.EXECUTING}
                 onClick={() => handlePageChange(activeTab.results!.page! + 1)}
-                className="p-0.5 hover:bg-muted text-muted-foreground rounded disabled:opacity-30 transition-colors"
+                className="p-0.5 hover:bg-[var(--surface-active)] text-[var(--muted)] rounded disabled:opacity-30 transition-colors"
                 title="Next Page"
               >
                 <ChevronRight className="w-3 h-3" />
@@ -171,25 +171,25 @@ export function ResultsPanelHeader({
             </div>
           )}
 
-          <div className="flex items-center gap-1 text-[var(--ch-text-9)] text-muted-foreground bg-muted/20 px-1.5 py-0.5 rounded border border-border/40" style={{ fontFamily: editorFontFamily }}>
-            <Clock className="w-3 h-3 text-muted-foreground/70" />
+          <div className="flex items-center gap-1 text-[var(--ch-text-9)] text-[var(--muted)] bg-[var(--bg)] px-1.5 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)]" style={{ fontFamily: editorFontFamily }}>
+            <Clock className="w-3 h-3 text-[var(--muted-2)]" />
             {activeTab.results.executionTime}ms
           </div>
-          <div className="flex items-center gap-1 text-[var(--ch-text-9)] text-muted-foreground bg-muted/20 px-1.5 py-0.5 rounded border border-border/40" style={{ fontFamily: editorFontFamily }}>
-            <span className="font-semibold text-foreground">{sortedRows.length}</span>
+          <div className="flex items-center gap-1 text-[var(--ch-text-9)] text-[var(--muted)] bg-[var(--bg)] px-1.5 py-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)]" style={{ fontFamily: editorFontFamily }}>
+            <span className="font-semibold text-[var(--text-h)]">{sortedRows.length}</span>
             rows
           </div>
 
-          <div className="h-3 w-px bg-border mx-0.5" />
+          <div className="h-3 w-px bg-[var(--border-soft)] mx-0.5" />
 
           <div className="flex items-center gap-0.5">
-            <div className="flex items-center bg-muted/20 p-0.5 rounded border border-border/40">
+            <div className="flex items-center bg-[var(--bg)] p-0.5 rounded-[var(--radius-xs)] border border-[var(--border-soft)]">
               <button
                 onClick={() => setViewMode('table')}
                 title="Table View"
                 className={cn(
-                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-sm transition-colors",
-                  viewMode === 'table' ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-[var(--radius-xs)] transition-all duration-150",
+                  viewMode === 'table' ? "bg-[var(--surface-active)] text-[var(--text-h)] shadow-sm font-semibold" : "text-[var(--muted)] hover:text-[var(--text-h)]"
                 )}
               >
                 <Table2 className="w-3 h-3" />
@@ -198,8 +198,8 @@ export function ResultsPanelHeader({
                 onClick={() => setViewMode('json')}
                 title="JSON View"
                 className={cn(
-                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-sm transition-colors",
-                  viewMode === 'json' ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-[var(--radius-xs)] transition-all duration-150",
+                  viewMode === 'json' ? "bg-[var(--surface-active)] text-[var(--text-h)] shadow-sm font-semibold" : "text-[var(--muted)] hover:text-[var(--text-h)]"
                 )}
               >
                 <FileJson className="w-3 h-3" />
@@ -208,8 +208,8 @@ export function ResultsPanelHeader({
                 onClick={() => setViewMode('visualize')}
                 title="Visualize"
                 className={cn(
-                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-sm transition-colors",
-                  viewMode === 'visualize' ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                  "px-1.5 py-0.5 text-[var(--ch-text-9)] font-medium rounded-[var(--radius-xs)] transition-all duration-150",
+                  viewMode === 'visualize' ? "bg-[var(--surface-active)] text-[var(--text-h)] shadow-sm font-semibold" : "text-[var(--muted)] hover:text-[var(--text-h)]"
                 )}
               >
                 <BarChart3 className="w-3 h-3" />

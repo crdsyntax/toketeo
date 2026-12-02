@@ -11,7 +11,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="space-y-1.5">
         {label && (
-          <label htmlFor={inputId} className="text-xs font-medium text-foreground">
+          <label htmlFor={inputId} className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
             {label}
           </label>
         )}
@@ -19,9 +19,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={inputId}
           className={cn(
-            'w-full h-10 px-3 text-sm rounded-md border bg-surface text-foreground placeholder:text-muted-foreground transition-colors duration-150',
-            'focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent',
-            error ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : 'border-border hover:border-accent/50',
+            'w-full h-9 px-3 text-[12.5px] rounded-[var(--radius-sm)] border bg-[var(--panel)] text-[var(--text-h)] placeholder:text-[var(--muted-2)] transition-all duration-150',
+            'focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)]',
+            error ? 'border-[var(--danger)] focus:ring-[var(--danger)]/25 focus:border-[var(--danger)]' : 'border-[var(--border)] hover:border-[var(--muted-2)]',
             'disabled:opacity-50 disabled:pointer-events-none',
             className,
           )}

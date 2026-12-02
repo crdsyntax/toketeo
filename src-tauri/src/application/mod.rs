@@ -1,9 +1,11 @@
 pub mod assistant;
 pub mod audit_service;
 pub mod auth_service;
+pub mod cloud_sync;
 pub mod compare;
 pub mod connection_service;
 pub mod explorer_service;
+pub mod handoff;
 pub mod keyring_service;
 pub mod model_generator_service;
 pub mod monitoring_service;

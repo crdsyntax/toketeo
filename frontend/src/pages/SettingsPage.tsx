@@ -1,13 +1,14 @@
-import { Palette, Sun, Moon, Type, Minus, Plus, Monitor, Table2, ToggleLeft, ToggleRight, Ruler, Sparkles, Check, Notebook, Newspaper, Terminal } from 'lucide-react'
+import { Palette, Sun, Moon, Type, Minus, Plus, Monitor, Table2, ToggleLeft, ToggleRight, Ruler, Sparkles, Check, Notebook, Newspaper, Terminal, Cloud } from 'lucide-react'
 import { useAppStore, DEFAULT_EDITOR_FONT } from '@/store/useAppStore'
 import { FeatureGate } from '@/components/gamification/FeatureGate'
 import { ProviderSettings } from '@/components/assistant/ProviderSettings'
+import { CloudSettingsPanel } from '@/components/cloud/CloudSettingsPanel'
 import { useState, useCallback } from 'react'
 import { cn } from '@/lib/utils'
 import { themePalettes, ACCENT_PALETTE_NAMES } from '@/lib/themes'
 import type { AccentPalette } from '@/lib/themes'
 
-type SettingsTab = 'appearance' | 'editor' | 'results' | 'ai'
+type SettingsTab = 'appearance' | 'editor' | 'results' | 'ai' | 'cloud'
 
 interface TabDef {
   id: SettingsTab
@@ -21,6 +22,7 @@ const TABS: TabDef[] = [
   { id: 'editor', label: 'Editor', icon: Type, perkId: null },
   { id: 'results', label: 'Results', icon: Table2, perkId: null },
   { id: 'ai', label: 'AI Providers', icon: Sparkles, perkId: 'ai_assistant' },
+  { id: 'cloud', label: 'Cloud', icon: Cloud, perkId: null },
 ]
 
 const FONT_OPTIONS = [
@@ -34,20 +36,20 @@ const FONT_OPTIONS = [
 ]
 
 const UI_FONT_OPTIONS = [
+  { label: 'Inter Tight', value: "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },
+  { label: 'Poppins', value: "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" },
   { label: 'Inter', value: "Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" },
   { label: 'Segoe UI', value: "'Segoe UI', system-ui, -apple-system, sans-serif" },
   { label: 'System UI', value: 'system-ui, -apple-system, sans-serif' },
-  { label: 'Roboto', value: "Roboto, system-ui, -apple-system, sans-serif" },
-  { label: 'Open Sans', value: "'Open Sans', system-ui, -apple-system, sans-serif" },
 ]
 
 function getDefaultColors(theme: 'light' | 'dark', palette: AccentPalette): { primary: string; secondary: string; accent: string; background: string } {
   const p = themePalettes[palette]
   const accentColor = theme === 'dark' ? p.dark.accent : p.light.accent
   if (theme === 'dark') {
-    return { primary: '#f8fafc', secondary: '#1e293b', accent: accentColor, background: '#0f172a' }
+    return { primary: '#f8fafc', secondary: '#181c27', accent: accentColor, background: '#10121a' }
   }
-  return { primary: '#0f172a', secondary: '#f1f5f9', accent: accentColor, background: '#ffffff' }
+  return { primary: '#111111', secondary: '#ffffff', accent: accentColor, background: '#f8fafc' }
 }
 
 export function SettingsPage() {
@@ -312,10 +314,10 @@ export function SettingsPage() {
                           )
                         })}
                         <button
-                          onClick={() => setUiFontFamily("Inter, 'Segoe UI', system-ui, -apple-system, sans-serif")}
+                          onClick={() => setUiFontFamily("'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif")}
                           className={cn(
                             'text-xs px-3 py-1.5 rounded-md border transition-colors',
-                            uiFontFamily.includes('Inter')
+                            uiFontFamily.includes('Inter Tight')
                               ? 'border-accent bg-accent-muted text-accent'
                               : 'border-border text-muted-foreground hover:text-foreground hover:bg-muted',
                           )}
@@ -330,7 +332,7 @@ export function SettingsPage() {
                           value={uiFontFamily}
                           onChange={(e) => setUiFontFamily(e.target.value)}
                           placeholder="e.g. 'Custom Font', sans-serif"
-                          className="w-full text-xs font-mono bg-muted border border-border rounded-md px-3 py-1.5 text-foreground focus:outline-none focus:ring-1 focus:ring-accent placeholder:text-muted-foreground/40"
+                          className="w-full h-9 text-xs font-mono bg-[var(--panel)] border border-[var(--border)] rounded-[var(--radius-sm)] px-3 text-[var(--text-h)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/25 focus:border-[var(--accent)] transition-all placeholder:text-[var(--muted-2)]"
                         />
                       </div>
                     </div>
@@ -516,6 +518,8 @@ export function SettingsPage() {
                 </section>
               </FeatureGate>
             )}
+
+            {activeTab === 'cloud' && <CloudSettingsPanel />}
           </div>
         </div>
       </div>

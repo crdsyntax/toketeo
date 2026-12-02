@@ -126,11 +126,11 @@ export function ResultsPanelTable({
     : 0;
 
   return (
-    <div ref={parentRef} className="flex-1 min-h-0 overflow-auto relative h-full" onClick={() => { setShowExportMenu(false); setShowLimitMenu(false); }}>
+    <div ref={parentRef} className="flex-1 min-h-0 overflow-auto relative h-full bg-[var(--bg)]" onClick={() => { setShowExportMenu(false); setShowLimitMenu(false); }}>
       <table className="w-max min-w-full border-collapse table-fixed" style={{ fontFamily: editorFontFamily, fontSize: resultsFontSize }}>
-        <thead className="sticky top-0 z-20 bg-muted shadow-[0_1px_0_0_hsl(var(--border))]" style={{ fontFamily: editorFontFamily }}>
+        <thead className="sticky top-0 z-20 bg-[var(--panel-2)] shadow-[0_1px_0_0_var(--border-soft)]" style={{ fontFamily: editorFontFamily }}>
           <tr>
-            <th className="p-2.5 font-bold text-muted-foreground border-r border-border/60 w-12 min-w-[3rem] max-w-[3rem] text-center shrink-0 bg-muted select-none">
+            <th className="p-2.5 font-bold text-[var(--muted-2)] border-r border-[var(--border-soft)] w-12 min-w-[3rem] max-w-[3rem] text-center shrink-0 bg-[var(--panel-2)] select-none">
               #
             </th>
             {activeTab.results!.columns.map((col: string, colIdx: number) => {
@@ -140,20 +140,20 @@ export function ResultsPanelTable({
                 <th
                   key={col}
                   onClick={() => requestSort(col)}
-                  className="p-2.5 font-bold text-muted-foreground border-r border-border/60 w-[250px] max-w-[250px] bg-muted cursor-pointer hover:bg-muted-foreground/10 hover:text-foreground transition-colors select-none"
+                  className="p-2.5 font-bold text-[var(--muted)] border-r border-[var(--border-soft)] w-[250px] max-w-[250px] bg-[var(--panel-2)] cursor-pointer hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)] transition-colors select-none"
                 >
                   <div className="flex items-center justify-between gap-2 group">
                     <span className="flex flex-col min-w-0">
-                      <span className="truncate leading-tight">{col}</span>
+                      <span className="truncate leading-tight text-xs">{col}</span>
                       {colType && (
-                        <span className="text-[10px] font-normal text-muted-foreground/70 truncate leading-tight">
+                        <span className="text-[10px] font-normal text-[var(--muted-2)] truncate leading-tight font-mono">
                           {colType}
                         </span>
                       )}
                     </span>
                     <div className={cn(
                       "p-1 rounded-md transition-colors shrink-0",
-                      isSorted ? "bg-primary/10 text-primary" : "text-muted-foreground/40 group-hover:text-muted-foreground group-hover:bg-background"
+                      isSorted ? "bg-[var(--surface-active)] text-[var(--accent)]" : "text-[var(--muted-2)] group-hover:text-[var(--text-h)]"
                     )}>
                       {isSorted ? (
                         sortConfig?.direction === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
@@ -186,8 +186,8 @@ export function ResultsPanelTable({
                 ref={rowVirtualizer.measureElement}
                 data-index={virtualRow.index}
                 className={cn(
-                  "transition-colors duration-150 group h-9",
-                  isSelected ? 'bg-primary/5 hover:bg-primary/5' : 'hover:bg-muted/20'
+                  "transition-colors duration-150 group h-9 border-b border-[color-mix(in_srgb,var(--border-soft)_40%,transparent)]",
+                  isSelected ? 'bg-[var(--surface-active)] text-[var(--text-h)]' : 'hover:bg-[var(--surface-hover)]'
                 )}
                 onClick={(e) => handleRowClick(e, i)}
                 onContextMenu={(e) => {
@@ -196,8 +196,8 @@ export function ResultsPanelTable({
                 }}
               >
                 <td className={cn(
-                  "p-2.5 border-r border-border/60 text-center w-12 min-w-[3rem] cursor-pointer select-none transition-colors",
-                  isSelected ? "text-primary font-bold bg-primary/5" : "text-muted-foreground/60 bg-muted/10 group-hover:bg-transparent"
+                  "p-2.5 border-r border-[var(--border-soft)] text-center w-12 min-w-[3rem] cursor-pointer select-none transition-colors",
+                  isSelected ? "text-[var(--accent)] font-bold bg-[var(--surface-active)]" : "text-[var(--muted-2)] font-mono group-hover:text-[var(--text-h)]"
                 )}>
                   <span
                     onDoubleClick={(e) => {

@@ -1,3 +1,6 @@
+#![allow(clippy::double_must_use)]
+#![allow(clippy::incompatible_msrv)]
+
 pub mod application;
 pub mod commands;
 pub mod db;
@@ -27,7 +30,20 @@ pub fn run() {
 
     tracing::info!("Starting Toketeo Backend...");
 
-    tauri::Builder::default()
+    #[cfg(desktop)]
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }));
+    #[cfg(not(desktop))]
+    let builder = tauri::Builder::default();
+
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_log::Builder::default().skip_logger().build())
         .plugin(tauri_plugin_dialog::init())
@@ -48,6 +64,14 @@ pub fn run() {
 
             let db_path = app_dir.join("toketeo.db");
 
+            // Cloud configuration is read before the database is opened so an
+            // automatic pull can replace the file prior to pool creation.
+            let cloud = tauri::async_runtime::block_on(
+                crate::application::cloud_sync::CloudSync::bootstrap(app_dir.clone()),
+            );
+            let cloud_for_state = cloud.clone();
+            app.manage(cloud);
+
             let storage = tauri::async_runtime::block_on(async {
                 if !db_path.exists() {
                     fs::File::create(&db_path)
@@ -59,6 +83,7 @@ pub fn run() {
             })?;
 
             let state = tauri::async_runtime::block_on(AppState::new(storage));
+            state.set_cloud_sync(cloud_for_state);
             let known_hosts = state.known_hosts.clone();
             let storage_arc = state.storage.clone();
 
@@ -154,6 +179,33 @@ pub fn run() {
                 window.set_icon(icon).ok();
             }
 
+            #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                if let Err(e) = app.deep_link().register_all() {
+                    tracing::warn!("Failed to register deep-link schemes: {}", e);
+                }
+            }
+
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                let handle = app.handle().clone();
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    for url in urls {
+                        crate::application::handoff::handle_url(handle.clone(), url.to_string());
+                    }
+                }
+                let handle_for_event = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    for url in event.urls() {
+                        crate::application::handoff::handle_url(
+                            handle_for_event.clone(),
+                            url.to_string(),
+                        );
+                    }
+                });
+            }
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -233,7 +285,6 @@ pub fn run() {
             commands::save_connection,
             commands::get_connections,
             commands::get_connection,
-            commands::reveal_connection_secret,
             commands::delete_connection,
             commands::get_database_credential,
             commands::save_database_credential,
@@ -331,6 +382,13 @@ pub fn run() {
             commands::assistant_get_recommendations,
             commands::parse_sql_flow,
             commands::get_sql_schema_flow_data,
+            commands::handoff_status,
+            commands::cloud_get_config,
+            commands::cloud_set_config,
+            commands::cloud_status,
+            commands::cloud_test,
+            commands::cloud_push,
+            commands::cloud_pull,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

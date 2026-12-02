@@ -189,7 +189,9 @@ pub async fn save_connection(
     config: DbConnectionConfig,
     state: State<'_, AppState>,
 ) -> AppResult<String> {
-    ConnectionService::save_connection(&state, config).await
+    let id = ConnectionService::save_connection(&state, config).await?;
+    state.note_cloud_write();
+    Ok(id)
 }
 
 #[tauri::command]
@@ -207,7 +209,9 @@ pub async fn get_connection(
 
 #[tauri::command]
 pub async fn delete_connection(id: String, state: State<'_, AppState>) -> AppResult<()> {
-    ConnectionService::delete_connection(&state, &id).await
+    ConnectionService::delete_connection(&state, &id).await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -246,16 +250,6 @@ pub async fn delete_database_credential(
     state: State<'_, AppState>,
 ) -> AppResult<()> {
     ConnectionService::delete_database_credential(&state, &id, &database).await
-}
-
-#[tauri::command]
-pub async fn reveal_connection_secret(
-    id: String,
-    field: String,
-    state: State<'_, AppState>,
-) -> AppResult<Option<String>> {
-    state.require_secret_auth().await?;
-    ConnectionService::reveal_secret(&state, &id, &field).await
 }
 
 #[tauri::command]
@@ -1594,7 +1588,9 @@ pub async fn save_diagram(
     diagram: crate::models::diagram::Diagram,
     state: State<'_, AppState>,
 ) -> AppResult<crate::models::diagram::Diagram> {
-    state.storage.save_diagram(&diagram).await
+    let saved = state.storage.save_diagram(&diagram).await?;
+    state.note_cloud_write();
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -1614,7 +1610,9 @@ pub async fn list_diagrams(
 
 #[tauri::command]
 pub async fn delete_diagram(id: String, state: State<'_, AppState>) -> AppResult<()> {
-    state.storage.delete_diagram(&id).await
+    state.storage.delete_diagram(&id).await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -2318,7 +2316,9 @@ pub async fn save_compare_session(
     session: crate::models::compare::CompareSession,
     state: State<'_, AppState>,
 ) -> AppResult<crate::models::compare::CompareSession> {
-    state.storage.save_compare_session(&session).await
+    let saved = state.storage.save_compare_session(&session).await?;
+    state.note_cloud_write();
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -2346,7 +2346,9 @@ pub async fn save_assistant_messages(
     messages: Vec<crate::models::AssistantMessage>,
     state: State<'_, AppState>,
 ) -> AppResult<()> {
-    state.storage.save_assistant_messages(&messages).await
+    state.storage.save_assistant_messages(&messages).await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -2362,7 +2364,12 @@ pub async fn clear_assistant_messages(
     connection_id: String,
     state: State<'_, AppState>,
 ) -> AppResult<()> {
-    state.storage.clear_assistant_messages(&connection_id).await
+    state
+        .storage
+        .clear_assistant_messages(&connection_id)
+        .await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -2382,7 +2389,9 @@ pub async fn save_query_history(
     entries: Vec<crate::models::QueryHistoryEntry>,
     state: State<'_, AppState>,
 ) -> AppResult<()> {
-    state.storage.save_query_history(&entries).await
+    state.storage.save_query_history(&entries).await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -2402,7 +2411,9 @@ pub async fn clear_query_history(
     connection_id: String,
     state: State<'_, AppState>,
 ) -> AppResult<()> {
-    state.storage.clear_query_history(&connection_id).await
+    state.storage.clear_query_history(&connection_id).await?;
+    state.note_cloud_write();
+    Ok(())
 }
 
 #[tauri::command]
@@ -2416,4 +2427,9 @@ pub async fn search_similar_queries(
         .storage
         .search_similar_queries(&connection_id, &search, limit)
         .await
+}
+
+#[tauri::command]
+pub async fn handoff_status() -> AppResult<crate::application::handoff::HandoffStatusView> {
+    Ok(crate::application::handoff::get_handoff_status())
 }
