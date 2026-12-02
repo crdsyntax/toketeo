@@ -1,11 +1,11 @@
 {
-    "version":  "0.5.82",
-    "notes":  "Toketeo 0.5.82 - Data type formatting fix: distinguish DATE-only vs DATETIME/TIMESTAMP in results grid and data browser; handle MongoDB $date wrappers; guard null/empty; fix year drift on UTC parse.",
-    "pub_date":  "2026-09-13T04:20:55Z",
-    "platforms":  {
-                      "windows-x86_64":  {
-                                             "url":  "https://toketeo-updates.crdsyntax.workers.dev/Toketeo_0.5.82_x64_en-US.msi",
-                                             "signature":  "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTM3cxUVl0RjBWaU14NC9YSjR4VEVzdkdFSG5oaEFsaUNISU9CWkpreld1TTgxSVdZQmdnUkFLVXVndlRJMmhHLzlva0JUQTZaeW9LR0kvckIvZU9qdDdXVlkrSk4xMVFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzg5MjczMjU0CWZpbGU6VG9rZXRlb18wLjUuODJfeDY0X2VuLVVTLm1zaQpBejZyOXpSSnVtRllzbnNpNExRNWNWQVRWTCtxNDhDdWhiWjI0eTNuWUJad1h1UUY5NXM2eWtNc0VCazRNMElQZDhhRE5rZzRyR1hFY1RSdm5lYldBUT09Cg=="
-                                         }
-                  }
+  "version": "0.5.85",
+  "notes": "Toketeo 0.5.85: actualizacion de dependencias y frontend (router, socket.io, echarts 6) y limpieza de dependencias sin uso",
+  "pub_date": "2026-12-02T05:53:15Z",
+  "platforms": {
+    "linux-x86_64": {
+      "url": "https://toketeo-updates.crdsyntax.workers.dev/Toketeo_0.5.85_amd64.deb",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTM3cxUVl0RjBWaUtQcDVFYndWWHhWRWV0ZGV2WHVrYlI1enFZSmdBUkwrOVVBWHpvUnhZSE15bU5OVkVzU1NUTUkxQXNOdHZseXN4Q1hiYzVEdGVrZVMzNFFOcEtZQ3dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTkwNzg5CWZpbGU6VG9rZXRlb18wLjUuODVfYW1kNjQuZGViCmNWbU5yOXM1SEVET28xSE96bHcrTzloV0Z0eWc0bWZpQmk1RDhmN3l4Um9pbWMyNllJV1ZRL2lEM1hKQTFpdWkvT2o2aE9hNlpkaHVXbUhyT2dGcURRPT0K"
+    }
+  }
 }

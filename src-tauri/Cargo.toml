@@ -1,6 +1,6 @@
 [package]
 name = "toketeo"
-version = "0.5.82"
+version = "0.5.85"
 description = "Toketeo Database Client and Administration Panel"
 authors = ["crdsyntax"]
 edition = "2021"
@@ -23,6 +23,7 @@ tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+tauri-plugin-deep-link = "2"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tokio = { version = "1.43.0", features = ["full"] }
@@ -41,7 +42,7 @@ thiserror = "2.0.11"
 chrono = { version = "0.4.39", features = ["serde"] }
 rust_decimal = { version = "1.42.1", features = ["serde"] }
 validator = { version = "0.19.0", features = ["derive"] }
-uuid = { version = "1.13.1", features = ["v4", "serde"] }
+uuid = { version = "1.13.1", features = ["v4", "v5", "serde"] }
 async-trait = "0.1.86"
 futures = "0.3"
 secrecy = { version = "0.10.3", features = ["serde"] }
@@ -61,6 +62,12 @@ sha2 = "0.10"
 raw-window-handle = "0.6"
 image = { version = "0.25", default-features = false, features = ["png"] }
 sqlparser = { version = "0.54", features = ["serde"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [

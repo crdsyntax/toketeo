@@ -11,3 +11,7 @@ src-tauri/*.txt
 src-tauri/test_bson.rs
 .agent/
 benchmarks/
+
+update-dist/*.msi
+update-dist/*.deb
+update-dist/*.sig

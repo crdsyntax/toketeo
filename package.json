@@ -1,34 +1,7 @@
 {
   "name": "toketeo",
-  "version": "0.5.82",
-  "description": "Toketeo Database Client and Administration Panel",
+  "version": "0.5.85",
   "author": "crdsyntax <crdsyntax@example.com>",
-  "private": true,
-  "scripts": {
-    "dev": "tauri dev",
-    "build": "tauri build",
-    "tauri": "tauri",
-    "frontend:dev": "cd frontend && bun run dev",
-    "frontend:build": "cd frontend && bun run build",
-    "format": "prettier --write \"src-tauri/**/*.rs\" \"frontend/src/**/*.{ts,tsx}\"",
-    "lint": "cd frontend && bun run lint",
-    "docs:agents": "node scripts/generate-agent-docs.js",
-    "specs:check": "bun scripts/check-specs.mjs",
-    "agents:audit": "bun scripts/audit-agent-runtime.js",
-    "agents:evaluate": "bun scripts/evaluate-agent-runtime.js",
-    "agents:enforce": "bun scripts/verify-host-enforcement.js"
-  },
-  "dependencies": {
-    "@libsql/client": "^0.17.3",
-    "@libsql/linux-x64-gnu": "^0.5.29",
-    "libsql": "^0.5.29",
-    "mongodb": "^7.3.0",
-    "mssql": "^12.5.5",
-    "mysql2": "^3.22.5",
-    "pg": "^8.21.0",
-    "pg-query-stream": "^4.15.0",
-    "ssh2": "^1.17.0"
-  },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.18.0",
@@ -50,6 +23,25 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
+  },
+  "description": "Toketeo Database Client and Administration Panel",
+  "private": true,
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "frontend:dev": "cd frontend && bun run dev",
+    "frontend:build": "cd frontend && bun run build",
+    "format": "prettier --write \"src-tauri/**/*.rs\" \"frontend/src/**/*.{ts,tsx}\"",
+    "lint": "cd frontend && bun run lint",
+    "docs:agents": "node scripts/generate-agent-docs.js",
+    "specs:check": "bun scripts/check-specs.mjs",
+    "agents:audit": "bun scripts/audit-agent-runtime.js",
+    "agents:evaluate": "bun scripts/evaluate-agent-runtime.js",
+    "agents:enforce": "bun scripts/verify-host-enforcement.js"
+  },
+  "overrides": {
+    "cross-spawn": "^7.1.0",
+    "tar": "^7.5.19"
   }
-
 }
