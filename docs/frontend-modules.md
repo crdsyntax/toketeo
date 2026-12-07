@@ -11,7 +11,7 @@ The frontend is a **React + TypeScript + Vite** SPA embedded in a **Tauri** desk
 | Tauri v2 (`@tauri-apps/api`) | IPC to Rust (`invoke`, events) |
 | Zustand | UI + session state |
 | TanStack Query | Optional request caching of raw backend responses |
-| Monaco | SQL editor |
+| CodeMirror | SQL editor |
 | Tailwind CSS | Styling |
 | React Router | In-app routes |
 
@@ -136,7 +136,7 @@ Explorer is a **generic recursive renderer**: children load when expanded; struc
 
 ### 2. Query Editor
 
-**Components:** `SqlEditorPanel` (Monaco), results grid, export.
+**Components:** `SqlEditorPanel` (CodeMirror), results grid, export. Mongo uses `mongoShellLanguage`; Redis uses `redisLanguage` with the "Redis Command" label.
 
 - Execution through query Tauri commands.
 - No business SQL rewriting in the frontend beyond editor convenience.

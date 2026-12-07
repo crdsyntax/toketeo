@@ -7,6 +7,7 @@ param(
   [string]$BaseUrl = 'https://toketeo-updates.crdsyntax.workers.dev',
   [string]$OutDir = 'update-dist',
   [string]$WixTools = '',
+  [string]$Bundles = 'msi',
   [switch]$SkipBuild,
   [switch]$SkipCompress
 )
@@ -47,8 +48,8 @@ function Invoke-Native {
 
 # ---- 1. Build --------------------------------------------------------------
 if (-not $SkipBuild) {
-    Write-Host "==> Building MSI bundle for v$Version ..."
-    Invoke-Native node @($cli, 'build', '--bundles', 'msi')
+    Write-Host "==> Building $Bundles bundle for v$Version ..."
+    Invoke-Native node @($cli, 'build', '--bundles', $Bundles)
 } else {
     Write-Host "==> Skipping build (-SkipBuild) ..."
 }
