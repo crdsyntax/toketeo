@@ -206,6 +206,7 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
   const prevExpandedWidth = useRef(sidebarWidth >= 180 ? sidebarWidth : 240)
   const isCompact = sidebarWidth < 170
   const isResizing = useRef(false)
+  const [isResizingActive, setIsResizingActive] = useState(false)
 
   const toggleCompact = () => {
     if (isCompact) {
@@ -554,6 +555,7 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
   const handleResizePointerDown = useCallback((e: React.PointerEvent) => {
     e.preventDefault()
     isResizing.current = true
+    setIsResizingActive(true)
     const startX = e.clientX
     const startWidth = sidebarWidth
     const onMove = (ev: PointerEvent) => {
@@ -569,6 +571,7 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
     }
     const onUp = () => {
       isResizing.current = false
+      setIsResizingActive(false)
       setSidebarWidth((w) => {
         localStorage.setItem('sidebarWidth', String(w))
         return w
@@ -588,7 +591,7 @@ export function ConnectionsSidebar({ connections, activeConnection, onConnect, o
     <div
       className={cn(
         "border-r border-[var(--border-soft)] bg-[var(--bg-card-side)] flex flex-col h-full relative shrink-0 transition-[width] duration-150 ease-out select-none",
-        isResizing.current && 'transition-none'
+        isResizingActive && 'transition-none'
       )}
       style={{ width: isCompact ? 56 : sidebarWidth }}
     >

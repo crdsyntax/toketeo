@@ -64,6 +64,9 @@ export function CloudSettingsPanel() {
   }, [])
 
   useEffect(() => {
+    // The initial fetch resolves asynchronously; state updates happen after the
+    // await, not synchronously during the effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load().catch((error: unknown) => {
       setFeedback({ kind: 'error', text: errorText(error) })
     })
