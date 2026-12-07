@@ -104,7 +104,21 @@ jobs:
         run: cargo install cargo-audit --locked
 
       - name: Audit Rust dependencies
-        run: cargo audit --file src-tauri/Cargo.lock
+        # Ignored advisories come from crates pinned by sqlx 0.8 (libsqlite3-sys),
+        # tiberius 0.12 (rustls 0.21 / rustls-webpki 0.101) and russh 0.62
+        # (rsa). Fixing them requires major upgrades tracked in docs/release.md.
+        run: |
+          cargo audit --file src-tauri/Cargo.lock \
+            --ignore RUSTSEC-2026-0459 \
+            --ignore RUSTSEC-2023-0071 \
+            --ignore RUSTSEC-2026-0495 \
+            --ignore RUSTSEC-2026-0492 \
+            --ignore RUSTSEC-2026-0349 \
+            --ignore RUSTSEC-2026-0346 \
+            --ignore RUSTSEC-2026-0099 \
+            --ignore RUSTSEC-2026-0382 \
+            --ignore RUSTSEC-2026-0098 \
+            --ignore RUSTSEC-2026-0104
 
   secrets:
     name: Security (secret scan)

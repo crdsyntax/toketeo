@@ -49,3 +49,17 @@ Rules:
 ## Current state (0.5.85)
 
 `update-dist/latest.json` contains only `linux-x86_64`. The Windows MSI for 0.5.85 has not been published, so Windows installations remain on 0.5.82. Publish the MSI and regenerate the manifest with both entries before announcing 0.5.85 as complete.
+
+## Dependency audit allowlist
+
+`cargo audit` runs in CI after a `cargo update` of the lockfile. The remaining advisories are explicitly ignored because the affected crates are pinned by upstream dependencies:
+
+| Advisory | Crate | Pinned by | Follow-up |
+|---|---|---|---|
+| RUSTSEC-2026-0459 | `libsqlite3-sys` 0.30 | `sqlx` 0.8 | Upgrade to `sqlx` 0.9 (libsqlite3-sys >= 0.39) |
+| RUSTSEC-2023-0071 | `rsa` 0.9 / 0.10.0-rc | `russh` 0.62 | Upgrade to `russh` >= 0.65 |
+| RUSTSEC-2026-0492, RUSTSEC-2026-0495 | `russh` 0.62 | direct dependency | Upgrade to `russh` >= 0.65 and adapt `src-tauri/src/ssh` |
+| RUSTSEC-2026-0346, RUSTSEC-2026-0349 | `rustls` 0.21 | `tiberius` 0.12 | Upgrade to a `tiberius` release using rustls 0.23 |
+| RUSTSEC-2026-0098, RUSTSEC-2026-0099, RUSTSEC-2026-0104, RUSTSEC-2026-0382 | `rustls-webpki` 0.101 | `tiberius` 0.12 | Same as above |
+
+The allowlist must be reviewed when any of those three dependencies is upgraded. New advisories are not ignored and fail the job.
