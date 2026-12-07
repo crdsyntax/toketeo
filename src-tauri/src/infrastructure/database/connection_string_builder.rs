@@ -273,4 +273,40 @@ mod tests {
         assert_eq!(ConnectionStringBuilder::url_encode("a b"), "a%20b");
         assert_eq!(ConnectionStringBuilder::url_encode("p@ss"), "p%40ss");
     }
+
+    #[test]
+    fn test_build_redis_url() {
+        let config = DbConnectionConfig {
+            id: None,
+            name: "Redis".into(),
+            environment: "local".into(),
+            db_type: DbType::Redis,
+            host: "localhost".into(),
+            port: 6379,
+            user: "".into(),
+            password: Some(SecretString::new("secret".into())),
+            database: Some("3".into()),
+            default_database: None,
+            auth_enabled: None,
+            auth_source: None,
+            replica_set: None,
+            direct_connection: None,
+            ssl: None,
+            ssh_tunnel: None,
+            read_only: Some(false),
+            max_pool_size: None,
+            idle_timeout: None,
+            acquire_timeout: None,
+            max_lifetime: None,
+            keep_alive: None,
+            metadata_cache_ttl: None,
+            password_enc: None,
+            password_nonce: None,
+            ssh_enc: None,
+            ssh_nonce: None,
+        };
+
+        let url = ConnectionStringBuilder::build(&config).unwrap();
+        assert_eq!(url, "redis://:secret@localhost:6379/3");
+    }
 }

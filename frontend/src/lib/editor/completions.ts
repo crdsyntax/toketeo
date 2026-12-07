@@ -1,8 +1,9 @@
-import { autocompletion, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
+import { autocompletion, completeFromList, type Completion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { schemaService } from '@/services/schema.service';
 import { useAppStore } from '@/store/useAppStore';
 import { useAssistantStore } from '@/store/assistantStore';
 import { MONGO_METHODS, MONGO_OPERATORS } from './mongoShellLanguage';
+import { REDIS_COMMANDS } from './redisLanguage';
 
 const schemaCache = new Map<string, { tables: string[]; columns: Record<string, { name: string; type: string; isNullable: boolean; isPrimaryKey: boolean }[]> }>();
 
@@ -249,3 +250,16 @@ export function mongoShellCompletionSource(context: CompletionContext): Completi
 }
 
 export const mongoShellAutocomplete = autocompletion({ override: [mongoShellCompletionSource] });
+
+export const redisAutocomplete = autocompletion({
+  override: [
+    completeFromList(
+      REDIS_COMMANDS.map((command) => ({
+        label: command,
+        type: 'keyword',
+        apply: `${command} `,
+        info: `Redis command: ${command}`,
+      })),
+    ),
+  ],
+});

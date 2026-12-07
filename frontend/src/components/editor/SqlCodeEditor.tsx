@@ -8,8 +8,9 @@ import { bracketMatching } from '@codemirror/language';
 import { keymap } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { mongoShellLanguage, MONGO_SHELL_LANGUAGE_ID } from '@/lib/editor/mongoShellLanguage';
+import { redisLanguage, REDIS_LANGUAGE_ID } from '@/lib/editor/redisLanguage';
 import { mongoShellTheme, vsDarkTheme, bracketMatchingTheme } from '@/lib/editor/themes';
-import { sqlAutocomplete, mongoShellAutocomplete } from '@/lib/editor/completions';
+import { sqlAutocomplete, mongoShellAutocomplete, redisAutocomplete } from '@/lib/editor/completions';
 
 export interface SqlEditorOptions {
   fontSize?: number;
@@ -35,7 +36,9 @@ export function SqlCodeEditor({ value, onChange, language, height, options = {},
   const exts = useMemo(() => {
     const list: Extension[] = [history(), keymap.of(defaultKeymap), keymap.of(historyKeymap)];
     const lang = language ?? 'sql';
-    if (lang === MONGO_SHELL_LANGUAGE_ID) {
+    if (lang === REDIS_LANGUAGE_ID) {
+      list.push(redisLanguage, vsDarkTheme, bracketMatching(), bracketMatchingTheme);
+    } else if (lang === MONGO_SHELL_LANGUAGE_ID) {
       list.push(mongoShellLanguage, mongoShellTheme, bracketMatching(), bracketMatchingTheme);
     } else if (lang === 'json') {
       list.push(json(), vsDarkTheme, bracketMatching(), bracketMatchingTheme);
@@ -47,7 +50,9 @@ export function SqlCodeEditor({ value, onChange, language, height, options = {},
       list.push(sql(), vsDarkTheme, bracketMatching(), bracketMatchingTheme);
     }
 
-    if (lang === MONGO_SHELL_LANGUAGE_ID) {
+    if (lang === REDIS_LANGUAGE_ID) {
+      list.push(redisAutocomplete);
+    } else if (lang === MONGO_SHELL_LANGUAGE_ID) {
       list.push(mongoShellAutocomplete);
     } else if (lang === 'sql' || lang === 'pgsql' || lang === 'tsql') {
       list.push(sqlAutocomplete);

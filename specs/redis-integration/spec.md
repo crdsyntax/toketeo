@@ -23,9 +23,9 @@ Add **Redis** as the sixth database engine in Toketeo. Redis is a key-value stor
 - **R9:** The explorer uses the Redis database number as context (`SELECT <db>`) and hides tabs that do not apply to Redis (DDL, Foreign Keys, Constraints, Indexes).
 - **R10:** The frontend declares Redis engine capabilities (all relational features `false`, `supportsFilter=true`, `hasTransactions=false`, `defaultPort=6379`) and shows Redis in the connection wizard (amber color, port 6379, host/port/password/database fields, no schema field) and sidebar.
 - **R11:** The data browser renders a Redis mode: SCAN pattern input, dynamic columns per key type (String→`value`; Hash→`field`,`value`; List→`index`,`value`; Set→`member`; Sorted Set→`member`,`score`), an "Execute Command" action, and hidden inapplicable tabs.
-- **R12:** The query editor detects Redis mode and uses a dedicated `redisLanguage` for syntax highlighting, with the editor labelled "Redis Command".
-- **R13:** The frontend schema service exposes `getRedisDatabases`, `getRedisKeys(connectionId, db, pattern)`, and `getRedisKeyInfo(connectionId, db, key)`.
-- **R14:** Any Redis command may be executed freely, but destructive commands (`FLUSHDB`, `FLUSHALL`, and similar) require explicit confirmation; Redis passwords are never logged.
+- **R12:** The query editor detects Redis mode and uses a dedicated CodeMirror `redisLanguage` (`frontend/src/lib/editor/redisLanguage.ts`) for syntax highlighting and command autocomplete, with the editor labelled "Redis Command".
+- **R13:** Withdrawn. The explorer and query editor operate Redis keys through the generic `SCAN`/command execution path; no dedicated `getRedis*` schema-service functions are required.
+- **R14:** Any non-destructive Redis command may be executed freely; destructive commands (`FLUSHDB`, `FLUSHALL`) are rejected by the driver with a validation error instead of being executed; Redis passwords are never logged.
 - **R15:** The Redis driver uses its own connection lifecycle, never shares or blocks SQL pools, and handles connection timeouts gracefully.
 
 ## Acceptance Criteria
@@ -38,7 +38,7 @@ Add **Redis** as the sixth database engine in Toketeo. Redis is a key-value stor
 - **AC6** (R6): The capability flags exactly match R6.
 - **AC7** (R8): The connection test returns success on `PONG` and no `BEGIN`/transaction command is sent for Redis.
 - **AC8** (R9): For a Redis connection, the DDL, Foreign Keys, Constraints, and Indexes tabs are not rendered.
-- **AC9** (R14): `FLUSHDB`/`FLUSHALL` trigger a confirmation gate; log output contains no Redis password.
+- **AC9** (R14): `FLUSHDB`/`FLUSHALL` are rejected with a validation error and never executed; log output contains no Redis password.
 - **AC10** (R15): Simulating a Redis connection failure/timeout does not affect concurrent SQL connection operations.
 
 ## Contracts / Interfaces
@@ -47,7 +47,7 @@ Add **Redis** as the sixth database engine in Toketeo. Redis is a key-value stor
 - **Rust types:** `RedisDriver` in `src-tauri/src/db/redis.rs` implementing `DbDriver`, `DataReader`, `DataWriter`, `CapabilityProvider`; `UpsertStrategy::Hset` in `src-tauri/src/models/sync.rs`.
 - **Connection URL:** `redis://[:password@]host[:port][/db]` via `connection_string_builder.rs`.
 - **Frontend enum:** `DatabaseType.REDIS` in `frontend/src/types/database.ts`.
-- **Frontend service:** `getRedisDatabases`, `getRedisKeys`, `getRedisKeyInfo` in `frontend/src/services/schema.service.ts`.
+- **Frontend language:** `REDIS_LANGUAGE_ID` and `redisLanguage` in `frontend/src/lib/editor/redisLanguage.ts`.
 - **`execute()` column mapping:**
 
   | Command | Columns | Rows |
@@ -84,6 +84,7 @@ Add **Redis** as the sixth database engine in Toketeo. Redis is a key-value stor
 - RedisJSON module support.
 - Cross-DB Sync: Redis is neither a source nor a target in this spec.
 - Streams, Bitmaps, HyperLogLog, and Pub/Sub inspection.
+- Dedicated `getRedisDatabases`/`getRedisKeys`/`getRedisKeyInfo` service functions (R13 withdrawn).
 
 ## Decisions
 
@@ -96,18 +97,18 @@ Add **Redis** as the sixth database engine in Toketeo. Redis is a key-value stor
 
 | Requirement | Tasks | Tests |
 |-------------|-------|-------|
-| R1  | T1, T10 | `db::tests::redis_db_type`, `types::database::redis_enum` |
-| R2  | T6      | `connection_string_builder::tests::redis_url` |
-| R3  | T2, T4  | `db::redis::tests::metadata`, `db::redis::tests::namespaces` |
-| R4  | T2      | `db::redis::tests::relational_metadata_empty` |
-| R5  | T4      | `db::redis::tests::reader_writer` |
-| R6  | T3      | `db::redis::tests::capabilities` |
-| R7  | T4      | `db::redis::tests::execute_columns` |
-| R8  | T7, T8  | `state::tests::redis_skip_tx`, `commands::tests::redis_ping` |
-| R9  | T8      | `explorer::tests::redis_hides_tabs` |
-| R10 | T10, T11, T12 | `ConnectionWizard::redis_step` |
-| R11 | T14     | `DataTab::redis_mode` |
-| R12 | T13, T14 | `redisLanguage::tokenize` |
-| R13 | T15     | `schema.service::redis_functions` |
-| R14 | T4, T8  | `db::redis::tests::destructive_guard`, `logging::tests::no_password` |
-| R15 | T4      | `db::redis::tests::isolated_pool` |
+| R1  | T1, T10 | `db::redis::tests::redis_db_type_display` |
+| R2  | T6      | `connection_string_builder::tests::test_build_redis_url`, `db::redis::tests::extracts_database_from_url` |
+| R3  | T2, T4  | `db::redis::tests::namespaces_use_segment_before_colon`; integration pending (T17) |
+| R4  | T2      | integration pending (T17) |
+| R5  | T4      | integration pending (T17) |
+| R6  | T3      | `db::redis::tests::capabilities_match_spec` |
+| R7  | T4      | integration pending (T17) |
+| R8  | T7, T8  | integration pending (T17) |
+| R9  | T8      | review (explorer tab visibility) |
+| R10 | T10, T11, T12 | review (wizard, sidebar, capabilities) |
+| R11 | T14     | review (RedisDataTab) |
+| R12 | T13, T14 | `frontend/src/lib/editor/redisLanguage.test.ts` |
+| R13 | —       | withdrawn |
+| R14 | T4      | integration pending (T17) |
+| R15 | T4      | integration pending (T17) |

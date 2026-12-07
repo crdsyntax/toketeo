@@ -275,6 +275,9 @@ impl AppState {
     pub async fn set_master_key(&self, key: [u8; 32], timeout_secs: u64) {
         *self.master_key.write().await = Some(key);
         self.storage.set_master_key(key);
+        if let Err(error) = self.storage.migrate_plaintext_credentials().await {
+            tracing::warn!("credential migration failed: {error}");
+        }
         *self.session_expires_at.write().await =
             Some(std::time::Instant::now() + std::time::Duration::from_secs(timeout_secs));
         *self.ui_locked.write().await = false;

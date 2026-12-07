@@ -29,13 +29,15 @@
 
 ## Feature surface (high level)
 
-- Multi-engine connections + SSH tunnels
-- Object explorer, query editor (Monaco), dump/restore
+- Multi-engine connections + SSH tunnels (PostgreSQL, MariaDB, MySQL, SQLite, MongoDB, SQL Server, Redis)
+- Object explorer, query editor (CodeMirror), dump/restore
 - **DB Compare** — schema compare, data compare, sync script generator
 - Cross-DB sync pipelines
 - Query scheduler (backup / report / CSV)
 - Audit log, assistant hub, gamification unlocks
 - Schema diagram
+- Optional cloud mirror of the application database (dbhub)
+- 2Shell handoff via `toketeo://connect`
 
 ## Important context for agents
 

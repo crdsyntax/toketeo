@@ -32,3 +32,11 @@ repos:
         language: system
         files: ^frontend/.*\.(ts|tsx)$
         pass_filenames: false
+
+      - id: commit-msg-format
+        name: commit message format
+        description: Enforce "<type>: <module>/<description>"
+        entry: sh scripts/check-commit-msg.sh
+        language: system
+        stages: [commit-msg]
+        pass_filenames: true

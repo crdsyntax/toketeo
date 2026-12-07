@@ -8,6 +8,13 @@ Thanks for your interest. To keep the codebase stable and reviewable, we enforce
 - **Fork-only contributions.** Do **not** push directly to branches in `crdsyntax/toketeo`. Open pull requests from your own fork. The `main` branch is protected and the PR gate will reject direct pushes.
 - **One concern per PR.** Keep changes focused and reviewable.
 
+## Commit messages
+
+Format: `<type>: <module>/<description>`, for example `fix: conexiones/rotar-credencial`. Allowed types: `feat`, `fix`, `chore`, `refactor`, `fixture`, `docs`, `test`, `perf`, `style`, `build`, `ci`. The `type(scope): description` format is rejected.
+
+- One commit contains one type of change; do not mix features, refactors and releases in the same commit.
+- The `commit-msg` pre-commit hook enforces the format. Install it with `pre-commit install --hook-type commit-msg`.
+
 ## Spec-Driven Development (SDD)
 
 This project is spec-driven: write the spec before the code.

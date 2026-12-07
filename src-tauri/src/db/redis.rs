@@ -281,6 +281,21 @@ impl RedisDriver {
         }
     }
 
+    fn capability_set() -> DriverCapabilities {
+        DriverCapabilities {
+            supports_transactions: false,
+            supports_savepoints: false,
+            supports_upsert: true,
+            upsert_strategy: Some(UpsertStrategy::Hset),
+            supports_keyset_pagination: false,
+            supports_streaming: true,
+            supports_json: true,
+            supports_arrays: true,
+            supports_returning: false,
+            max_batch_size: 1000,
+        }
+    }
+
     async fn scan_keys(&self, pattern: &str, count: i64) -> AppResult<Vec<String>> {
         use futures::StreamExt;
 
@@ -2305,17 +2320,89 @@ impl DataWriter for RedisDriver {
 
 impl CapabilityProvider for RedisDriver {
     fn capabilities(&self) -> DriverCapabilities {
-        DriverCapabilities {
-            supports_transactions: false,
-            supports_savepoints: false,
-            supports_upsert: true,
-            upsert_strategy: Some(UpsertStrategy::Hset),
-            supports_keyset_pagination: false,
-            supports_streaming: true,
-            supports_json: true,
-            supports_arrays: true,
-            supports_returning: false,
-            max_batch_size: 1000,
-        }
+        Self::capability_set()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RedisDriver;
+    use crate::db::DbType;
+    use crate::models::sync::UpsertStrategy;
+    use fred::types::RedisValue;
+
+    #[test]
+    fn redis_db_type_display() {
+        assert_eq!(DbType::Redis.to_string(), "redis");
+    }
+
+    #[test]
+    fn namespaces_use_segment_before_colon() {
+        assert_eq!(RedisDriver::extract_namespace("user:1"), "user");
+        assert_eq!(RedisDriver::extract_namespace("user:profile:1"), "user");
+        assert_eq!(RedisDriver::extract_namespace("session"), "session");
+        assert_eq!(RedisDriver::extract_namespace(""), "");
+    }
+
+    #[test]
+    fn parses_quoted_commands() {
+        let tokens = RedisDriver::parse_redis_command(r#"SET key "hello world""#).unwrap();
+        assert_eq!(tokens, vec!["SET", "key", "hello world"]);
+
+        let tokens = RedisDriver::parse_redis_command("HGETALL 'user:1'").unwrap();
+        assert_eq!(tokens, vec!["HGETALL", "user:1"]);
+
+        assert!(RedisDriver::parse_redis_command("   ").is_err());
+    }
+
+    #[test]
+    fn extracts_database_from_url() {
+        assert_eq!(
+            RedisDriver::extract_db_from_url("redis://localhost:6379/3"),
+            3
+        );
+        assert_eq!(
+            RedisDriver::extract_db_from_url("redis://:pass@host:6379/15"),
+            15
+        );
+        assert_eq!(RedisDriver::extract_db_from_url("redis://host:6379"), 0);
+    }
+
+    #[test]
+    fn converts_scalar_values() {
+        assert_eq!(RedisDriver::parse_scalar_str("42"), serde_json::json!(42));
+        assert_eq!(RedisDriver::parse_scalar_str("3.5"), serde_json::json!(3.5));
+        assert_eq!(
+            RedisDriver::parse_scalar_str("text"),
+            serde_json::json!("text")
+        );
+        assert_eq!(
+            RedisDriver::redis_value_to_json(&RedisValue::Null),
+            serde_json::Value::Null
+        );
+        assert_eq!(
+            RedisDriver::redis_value_to_json(&RedisValue::Boolean(true)),
+            serde_json::json!(true)
+        );
+    }
+
+    #[test]
+    fn capabilities_match_spec() {
+        let caps = RedisDriver::capability_set();
+        assert!(!caps.supports_transactions);
+        assert!(!caps.supports_savepoints);
+        assert!(caps.supports_upsert);
+        assert_eq!(caps.upsert_strategy, Some(UpsertStrategy::Hset));
+        assert!(!caps.supports_keyset_pagination);
+        assert!(caps.supports_streaming);
+        assert_eq!(caps.max_batch_size, 1000);
+        assert!(!caps.supports_returning);
+    }
+
+    #[test]
+    fn key_rows_expose_key_and_namespace() {
+        let row = RedisDriver::build_key_row("user:1", "user");
+        assert_eq!(row["key"], serde_json::json!("user:1"));
+        assert_eq!(row["namespace"], serde_json::json!("user"));
     }
 }

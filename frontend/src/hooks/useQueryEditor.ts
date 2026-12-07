@@ -236,11 +236,13 @@ export function useQueryEditor() {
   const [scriptLive, setScriptLive] = useState<ScriptLiveStatement[] | null>(null)
   const [lastScriptSql, setLastScriptSql] = useState<string[]>([])
   const activeScriptRunIdRef = useRef<string | null>(null)
+  const [scriptTabId, setScriptTabId] = useState(activeTabId)
 
-  useEffect(() => {
+  if (scriptTabId !== activeTabId) {
+    setScriptTabId(activeTabId)
     setScriptLive(null)
     setScriptSummary(null)
-  }, [activeTabId])
+  }
 
   const [openTransaction, setOpenTransaction] = useState<{ connectionId: string; startedAt: number } | null>(null)
 

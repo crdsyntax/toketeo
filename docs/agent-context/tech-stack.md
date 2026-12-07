@@ -34,7 +34,7 @@ Always read `Cargo.toml` before adding dependencies.
 
 ## Frontend packages (representative)
 
-Defined in `frontend/package.json` — React Router, Zustand, TanStack Query, Monaco, Tailwind, `@tauri-apps/api`.
+Defined in `frontend/package.json` — React Router, Zustand, TanStack Query, CodeMirror, Tailwind, `@tauri-apps/api`.
 
 ## Engines supported (Rust drivers)
 

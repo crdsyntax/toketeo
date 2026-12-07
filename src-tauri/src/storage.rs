@@ -19,6 +19,23 @@ use zeroize::Zeroize;
 
 use crate::application::audit_service::AuditEntry;
 
+/// Aggregate result of the one-time plaintext credential migration.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct CredentialMigrationReport {
+    pub connections: u32,
+    pub database_credentials: u32,
+    pub ssh: u32,
+    pub failed: u32,
+}
+
+impl CredentialMigrationReport {
+    pub fn migrated(&self) -> u32 {
+        self.connections + self.database_credentials + self.ssh
+    }
+}
+
+const REDACTED_SECRET: &str = "********";
+
 pub struct Storage {
     pool: SqlitePool,
     master_key: RwLock<Option<[u8; 32]>>,
@@ -448,6 +465,280 @@ impl Storage {
 
     pub fn get_master_key(&self) -> Option<[u8; 32]> {
         *self.master_key.read().unwrap()
+    }
+
+    /// Encrypts secrets persisted in plaintext before the encrypted columns
+    /// existed, or while the session was locked. Requires the session key and is
+    /// idempotent: rows that already carry ciphertext are skipped.
+    pub async fn migrate_plaintext_credentials(&self) -> AppResult<CredentialMigrationReport> {
+        let Some(key) = self.get_master_key() else {
+            return Ok(CredentialMigrationReport::default());
+        };
+        let mut report = CredentialMigrationReport::default();
+
+        let rows = sqlx::query(
+            "SELECT id, password FROM connections
+              WHERE password IS NOT NULL AND password <> '' AND password_enc IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        for row in rows {
+            let id: String = row.get("id");
+            let mut password: String = row.get("password");
+            if password == REDACTED_SECRET {
+                password.zeroize();
+                continue;
+            }
+            match crate::infrastructure::crypto::encrypt(&password, &key) {
+                Ok((enc, nonce)) => {
+                    match self
+                        .replace_connection_password(&id, &password, &enc, &nonce)
+                        .await
+                    {
+                        Ok(true) => report.connections += 1,
+                        Ok(false) => report.failed += 1,
+                        Err(error) => {
+                            report.failed += 1;
+                            tracing::warn!(
+                                table = "connections",
+                                "credential migration update failed: {error}"
+                            );
+                        }
+                    }
+                }
+                Err(_) => report.failed += 1,
+            }
+            password.zeroize();
+        }
+
+        let rows = sqlx::query(
+            "SELECT connection_id, database, password FROM connection_database_credentials
+              WHERE password IS NOT NULL AND password <> '' AND password_enc IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        for row in rows {
+            let connection_id: String = row.get("connection_id");
+            let database: String = row.get("database");
+            let mut password: String = row.get("password");
+            if password == REDACTED_SECRET {
+                password.zeroize();
+                continue;
+            }
+            match crate::infrastructure::crypto::encrypt(&password, &key) {
+                Ok((enc, nonce)) => {
+                    match self
+                        .replace_database_credential(
+                            &connection_id,
+                            &database,
+                            &password,
+                            &enc,
+                            &nonce,
+                        )
+                        .await
+                    {
+                        Ok(true) => report.database_credentials += 1,
+                        Ok(false) => report.failed += 1,
+                        Err(error) => {
+                            report.failed += 1;
+                            tracing::warn!(
+                                table = "connection_database_credentials",
+                                "credential migration update failed: {error}"
+                            );
+                        }
+                    }
+                }
+                Err(_) => report.failed += 1,
+            }
+            password.zeroize();
+        }
+
+        let rows = sqlx::query(
+            "SELECT id, ssh FROM connections
+              WHERE ssh IS NOT NULL AND ssh <> '' AND ssh_enc IS NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        for row in rows {
+            let id: String = row.get("id");
+            let original: String = row.get("ssh");
+            let mut ssh: SshConfig = match serde_json::from_str(&original) {
+                Ok(ssh) => ssh,
+                Err(_) => {
+                    report.failed += 1;
+                    continue;
+                }
+            };
+
+            let mut fields: Vec<(String, String)> = Vec::new();
+            if let Some(value) = ssh.password.as_ref() {
+                let value = value.expose_secret();
+                if !value.is_empty() {
+                    fields.push(("password".to_string(), value.to_string()));
+                }
+            }
+            if let Some(value) = ssh.private_key.as_ref() {
+                let value = value.expose_secret();
+                if !value.is_empty() {
+                    fields.push(("private_key".to_string(), value.to_string()));
+                }
+            }
+            if let Some(value) = ssh.passphrase.as_ref() {
+                let value = value.expose_secret();
+                if !value.is_empty() {
+                    fields.push(("passphrase".to_string(), value.to_string()));
+                }
+            }
+            if fields.is_empty() {
+                continue;
+            }
+
+            let payload = match serde_json::to_string(&fields) {
+                Ok(payload) => payload,
+                Err(_) => {
+                    report.failed += 1;
+                    continue;
+                }
+            };
+            match crate::infrastructure::crypto::encrypt(&payload, &key) {
+                Ok((enc, nonce)) => {
+                    ssh.password = None;
+                    ssh.private_key = None;
+                    ssh.passphrase = None;
+                    let normalized = match serde_json::to_string(&ssh) {
+                        Ok(normalized) => normalized,
+                        Err(_) => {
+                            report.failed += 1;
+                            continue;
+                        }
+                    };
+                    match self
+                        .replace_ssh_payload(&id, &original, &normalized, &enc, &nonce)
+                        .await
+                    {
+                        Ok(true) => report.ssh += 1,
+                        Ok(false) => report.failed += 1,
+                        Err(error) => {
+                            report.failed += 1;
+                            tracing::warn!(
+                                table = "connections",
+                                "ssh credential migration update failed: {error}"
+                            );
+                        }
+                    }
+                }
+                Err(_) => report.failed += 1,
+            }
+            for (_, value) in fields.iter_mut() {
+                value.zeroize();
+            }
+        }
+
+        if report.migrated() > 0 || report.failed > 0 {
+            tracing::info!(
+                connections = report.connections,
+                database_credentials = report.database_credentials,
+                ssh = report.ssh,
+                failed = report.failed,
+                "credential migration completed"
+            );
+        }
+
+        Ok(report)
+    }
+
+    async fn replace_connection_password(
+        &self,
+        id: &str,
+        plaintext: &str,
+        enc: &[u8],
+        nonce: &[u8; 12],
+    ) -> AppResult<bool> {
+        let mut tx = self.pool.begin().await?;
+        let affected = sqlx::query(
+            "UPDATE connections
+                SET password = NULL, password_enc = ?, password_nonce = ?
+              WHERE id = ? AND password = ?",
+        )
+        .bind(enc)
+        .bind(nonce.to_vec())
+        .bind(id)
+        .bind(plaintext)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        if affected == 1 {
+            tx.commit().await?;
+            Ok(true)
+        } else {
+            tx.rollback().await?;
+            Ok(false)
+        }
+    }
+
+    async fn replace_database_credential(
+        &self,
+        connection_id: &str,
+        database: &str,
+        plaintext: &str,
+        enc: &[u8],
+        nonce: &[u8; 12],
+    ) -> AppResult<bool> {
+        let mut tx = self.pool.begin().await?;
+        let affected = sqlx::query(
+            "UPDATE connection_database_credentials
+                SET password = NULL, password_enc = ?, password_nonce = ?
+              WHERE connection_id = ? AND database = ? AND password = ?",
+        )
+        .bind(enc)
+        .bind(nonce.to_vec())
+        .bind(connection_id)
+        .bind(database)
+        .bind(plaintext)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        if affected == 1 {
+            tx.commit().await?;
+            Ok(true)
+        } else {
+            tx.rollback().await?;
+            Ok(false)
+        }
+    }
+
+    async fn replace_ssh_payload(
+        &self,
+        id: &str,
+        original: &str,
+        normalized: &str,
+        enc: &[u8],
+        nonce: &[u8; 12],
+    ) -> AppResult<bool> {
+        let mut tx = self.pool.begin().await?;
+        let affected = sqlx::query(
+            "UPDATE connections
+                SET ssh = ?, ssh_enc = ?, ssh_nonce = ?
+              WHERE id = ? AND ssh = ?",
+        )
+        .bind(normalized)
+        .bind(enc)
+        .bind(nonce.to_vec())
+        .bind(id)
+        .bind(original)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+        if affected == 1 {
+            tx.commit().await?;
+            Ok(true)
+        } else {
+            tx.rollback().await?;
+            Ok(false)
+        }
     }
 
     /// Number of pooled connections currently checked out by a caller.
@@ -2652,9 +2943,10 @@ fn le_bytes_to_f32_vec(bytes: &[u8], dim: usize) -> Option<Vec<f32>> {
 
 #[cfg(test)]
 mod tests {
-    use super::Storage;
+    use super::{CredentialMigrationReport, Storage};
     use crate::models::assistant::ProviderConfig;
     use crate::models::sync::{PipelineStatus, SyncMode, SyncPipeline, SyncTableConfig};
+    use sqlx::Row;
     use uuid::Uuid;
 
     async fn test_storage() -> Storage {
@@ -2809,5 +3101,147 @@ mod tests {
             .await
             .unwrap()
             .is_empty());
+    }
+
+    async fn insert_plaintext_connection(
+        storage: &Storage,
+        id: &str,
+        password: Option<&str>,
+        ssh: Option<&str>,
+    ) {
+        sqlx::query(
+            "INSERT INTO connections (id, name, type, host, port, user, password, ssh)
+             VALUES (?, ?, 'mysql', 'localhost', 3306, 'root', ?, ?)",
+        )
+        .bind(id)
+        .bind(format!("conn-{id}"))
+        .bind(password)
+        .bind(ssh)
+        .execute(&storage.pool)
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn migration_requires_master_key() {
+        let storage = test_storage().await;
+        insert_plaintext_connection(&storage, "c1", Some("secret-one"), None).await;
+
+        let report = storage.migrate_plaintext_credentials().await.unwrap();
+        assert_eq!(report, CredentialMigrationReport::default());
+
+        let row = sqlx::query("SELECT password, password_enc FROM connections WHERE id = 'c1'")
+            .fetch_one(&storage.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            row.get::<Option<String>, _>("password").as_deref(),
+            Some("secret-one")
+        );
+        assert!(row.get::<Option<Vec<u8>>, _>("password_enc").is_none());
+    }
+
+    #[tokio::test]
+    async fn migration_encrypts_plaintext_and_is_idempotent() {
+        let storage = test_storage().await;
+        insert_plaintext_connection(&storage, "c1", Some("secret-one"), None).await;
+        insert_plaintext_connection(&storage, "c2", Some("secret-two"), None).await;
+        let key = [7u8; 32];
+        storage.set_master_key(key);
+
+        let first = storage.migrate_plaintext_credentials().await.unwrap();
+        assert_eq!(first.connections, 2);
+        assert_eq!(first.failed, 0);
+
+        for (id, expected) in [("c1", "secret-one"), ("c2", "secret-two")] {
+            let row = sqlx::query(
+                "SELECT password, password_enc, password_nonce FROM connections WHERE id = ?",
+            )
+            .bind(id)
+            .fetch_one(&storage.pool)
+            .await
+            .unwrap();
+            assert!(row.get::<Option<String>, _>("password").is_none());
+            let enc: Vec<u8> = row.get("password_enc");
+            let nonce: Vec<u8> = row.get("password_nonce");
+            let mut n = [0u8; 12];
+            n.copy_from_slice(&nonce);
+            assert_eq!(
+                crate::infrastructure::crypto::decrypt(&enc, &n, &key).unwrap(),
+                expected
+            );
+        }
+
+        let second = storage.migrate_plaintext_credentials().await.unwrap();
+        assert_eq!(second, CredentialMigrationReport::default());
+    }
+
+    #[tokio::test]
+    async fn migration_encrypts_ssh_and_database_credentials() {
+        let storage = test_storage().await;
+        let ssh_json = r#"{"host":"bastion","port":22,"user":"deploy","authType":"password","password":"ssh-pass","privateKey":"key-material","passphrase":"pp"}"#;
+        insert_plaintext_connection(&storage, "c1", None, Some(ssh_json)).await;
+        sqlx::query(
+            "INSERT INTO connection_database_credentials (connection_id, database, user, password)
+             VALUES ('c1', 'appdb', 'dbuser', 'db-pass')",
+        )
+        .execute(&storage.pool)
+        .await
+        .unwrap();
+
+        let key = [9u8; 32];
+        storage.set_master_key(key);
+        let report = storage.migrate_plaintext_credentials().await.unwrap();
+        assert_eq!(report.ssh, 1);
+        assert_eq!(report.database_credentials, 1);
+
+        let row = sqlx::query("SELECT ssh, ssh_enc, ssh_nonce FROM connections WHERE id = 'c1'")
+            .fetch_one(&storage.pool)
+            .await
+            .unwrap();
+        let ssh_text: String = row.get("ssh");
+        assert!(!ssh_text.contains("ssh-pass"));
+        assert!(!ssh_text.contains("key-material"));
+        let enc: Vec<u8> = row.get("ssh_enc");
+        let nonce: Vec<u8> = row.get("ssh_nonce");
+        let mut n = [0u8; 12];
+        n.copy_from_slice(&nonce);
+        let plain = crate::infrastructure::crypto::decrypt(&enc, &n, &key).unwrap();
+        let fields: Vec<(String, String)> = serde_json::from_str(&plain).unwrap();
+        assert!(fields
+            .iter()
+            .any(|(field, value)| field == "password" && value == "ssh-pass"));
+
+        let cred = sqlx::query(
+            "SELECT password, password_enc FROM connection_database_credentials
+             WHERE connection_id = 'c1'",
+        )
+        .fetch_one(&storage.pool)
+        .await
+        .unwrap();
+        assert!(cred.get::<Option<String>, _>("password").is_none());
+        assert!(cred.get::<Option<Vec<u8>>, _>("password_enc").is_some());
+    }
+
+    #[tokio::test]
+    async fn migration_continues_after_malformed_row() {
+        let storage = test_storage().await;
+        insert_plaintext_connection(&storage, "bad", None, Some("{not-json")).await;
+        insert_plaintext_connection(&storage, "good", Some("secret-good"), None).await;
+        storage.set_master_key([3u8; 32]);
+
+        let report = storage.migrate_plaintext_credentials().await.unwrap();
+        assert_eq!(report.connections, 1);
+        assert!(report.failed >= 1);
+
+        let bad = sqlx::query("SELECT ssh, ssh_enc FROM connections WHERE id = 'bad'")
+            .fetch_one(&storage.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            bad.get::<Option<String>, _>("ssh").as_deref(),
+            Some("{not-json")
+        );
+        assert!(bad.get::<Option<Vec<u8>>, _>("ssh_enc").is_none());
     }
 }
