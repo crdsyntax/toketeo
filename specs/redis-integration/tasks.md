@@ -5,52 +5,50 @@
 
 ## Checklist
 
-- [ ] **T1** (R1) — Add `DbType::Redis` and its `Display` arm.
+- [x] **T1** (R1) — `DbType::Redis` and its `Display` arm.
   - Files: `src-tauri/src/db/mod.rs`
-  - Tests: `db::tests::redis_db_type` (AC1)
-- [ ] **T2** (R3, R4) — Implement `DbDriver` metadata methods (databases, namespaces, empty relational metadata).
+  - Tests: `db::redis::tests::redis_db_type_display` (AC1)
+- [x] **T2** (R3, R4) — `DbDriver` metadata methods (databases, namespaces, empty relational metadata).
   - Files: `src-tauri/src/db/redis.rs`
-  - Tests: `db::redis::tests::{metadata, namespaces, relational_metadata_empty}` (AC3, AC4)
-- [ ] **T3** (R6) — Implement `CapabilityProvider`.
+  - Tests: `db::redis::tests::namespaces_use_segment_before_colon` (AC4); AC3 integration pending in T17
+- [x] **T3** (R6) — `CapabilityProvider`.
   - Files: `src-tauri/src/db/redis.rs`
-  - Tests: `db::redis::tests::capabilities` (AC6)
-- [ ] **T4** (R3, R5, R7, R14, R15) — Implement `execute()`, `DataReader`, `DataWriter`, value conversion, destructive guard, isolated pool.
+  - Tests: `db::redis::tests::capabilities_match_spec` (AC6)
+- [x] **T4** (R3, R5, R7, R14, R15) — `execute()`, `DataReader`, `DataWriter`, value conversion, destructive guard, isolated pool.
   - Files: `src-tauri/src/db/redis.rs`
-  - Tests: `db::redis::tests::{execute_columns, reader_writer, destructive_guard, isolated_pool}` (AC5, AC9, AC10)
-- [ ] **T5** (R3) — Add `fred = "9"` dependency.
+  - Tests: `db::redis::tests::converts_scalar_values`, `parses_quoted_commands`; AC5/AC9/AC10 integration pending in T17
+- [x] **T5** (R3) — `fred = "9"` dependency.
   - Files: `src-tauri/Cargo.toml`
-- [ ] **T6** (R2) — Connection string builder for `redis://`.
+- [x] **T6** (R2) — Connection string builder for `redis://`.
   - Files: `src-tauri/src/infrastructure/database/connection_string_builder.rs`
-  - Tests: `connection_string_builder::tests::redis_url` (AC2)
-- [ ] **T7** (R8) — Skip transactions for Redis.
+  - Tests: `connection_string_builder::tests::test_build_redis_url`, `db::redis::tests::extracts_database_from_url` (AC2)
+- [x] **T7** (R8) — Skip transactions for Redis.
   - Files: `src-tauri/src/state.rs`, `src-tauri/src/application/connection_service.rs`
-  - Tests: `state::tests::redis_skip_tx` (AC7)
-- [ ] **T8** (R8, R9, R14) — Driver factory arm, PING connection test, explorer context + hidden tabs, destructive confirmation.
+- [x] **T8** (R8, R9, R14) — Driver factory arm, PING connection test, explorer context + hidden tabs, destructive guard.
   - Files: `src-tauri/src/infrastructure/drivers/driver_factory.rs`, `src-tauri/src/presentation/tauri/commands.rs`, `src-tauri/src/application/explorer_service.rs`
-  - Tests: `commands::tests::redis_ping`, `explorer::tests::redis_hides_tabs` (AC7, AC8, AC9)
-- [ ] **T9** (R6) — Add `UpsertStrategy::Hset`.
+  - Verification: AC7/AC8/AC9 integration pending in T17
+- [x] **T9** (R6) — `UpsertStrategy::Hset`.
   - Files: `src-tauri/src/models/sync.rs`
-- [ ] **T10** (R1, R10) — Frontend `DatabaseType.REDIS` enum.
+- [x] **T10** (R1, R10) — Frontend `DatabaseType.REDIS` enum.
   - Files: `frontend/src/types/database.ts`
-  - Tests: `types::database::redis_enum` (AC1)
-- [ ] **T11** (R10) — Connection wizard Redis step (fields, color, default port).
-  - Files: `frontend/src/components/connections/ConnectionWizard.tsx`
-  - Tests: `ConnectionWizard::redis_step` (AC1)
-- [ ] **T12** (R10) — Sidebar color/icon for Redis.
+- [x] **T11** (R10) — Connection wizard Redis step (fields, color, default port).
+  - Files: `frontend/src/components/connections/ConnectionWizard.tsx`, `frontend/src/components/connections/ConnectionModal.tsx`
+- [x] **T12** (R10) — Sidebar color/icon for Redis.
   - Files: `frontend/src/components/connections/ConnectionsSidebar.tsx`
-- [ ] **T13** (R12) — Redis Monaco language definition.
-  - Files: `frontend/src/lib/redisLanguage.ts`
-  - Tests: `redisLanguage::tokenize`
-- [ ] **T14** (R11, R12) — Redis mode in data browser and query editor (SCAN pattern, dynamic columns, labels).
-  - Files: `frontend/src/components/explorer/tabs/DataTab.tsx`, `frontend/src/hooks/useQueryEditor.ts`, `frontend/src/components/query/panels/SqlEditorPanel.tsx`
-  - Tests: `DataTab::redis_mode` (AC8), `redisLanguage::tokenize`
-- [ ] **T15** (R13) — Frontend schema service functions.
-  - Files: `frontend/src/services/schema.service.ts`
-  - Tests: `schema.service::redis_functions`
+- [x] **T13** (R12) — Redis CodeMirror language (commands, options, strings, numbers, comments) and autocomplete.
+  - Files: `frontend/src/lib/editor/redisLanguage.ts`, `frontend/src/lib/editor/completions.ts`, `frontend/src/components/editor/SqlCodeEditor.tsx`
+  - Tests: `frontend/src/lib/editor/redisLanguage.test.ts`
+- [x] **T14** (R11, R12) — Redis mode in the data browser and query editor (SCAN pattern, dynamic columns, "Redis Command" label).
+  - Files: `frontend/src/components/explorer/tabs/RedisDataTab.tsx`, `frontend/src/components/query/panels/SqlEditorPanel.tsx`
+- [x] **T15** (R13) — Withdrawn: the UI uses the generic `SCAN`/command execution path; `RedisWizardStep.tsx` (unused) was removed.
+- [x] **T16** (AC1, AC2, AC4, AC6) — Driver unit tests that run without a Redis server.
+  - Files: `src-tauri/src/db/redis.rs`, `src-tauri/src/infrastructure/database/connection_string_builder.rs`
+- [ ] **T17** (AC3, AC5, AC7, AC8, AC9, AC10) — Integration tests against a real Redis instance (CI service container or `REDIS_TEST_URL`).
+  - Files: `src-tauri/src/db/redis.rs` (integration test module), `.github/workflows/ci.yml` (service)
 
 ## Verification
 
-- [ ] All acceptance criteria (AC#) have a passing test.
-- [ ] `cd frontend && bun run lint && bunx tsc -b && bun run test`
-- [ ] `cd src-tauri && cargo fmt --all -- --check && cargo clippy --lib --all-targets -- -D warnings && cargo test --lib`
-- [ ] `bun run specs:check`
+- [ ] All acceptance criteria (AC#) have a passing test (AC3/AC5/AC7/AC8/AC9/AC10 blocked by T17).
+- [x] `cd frontend && bun run lint && bunx tsc -b && bun run test`
+- [x] `cd src-tauri && cargo fmt --all -- --check && cargo clippy --lib --all-targets -- -D warnings && cargo test --lib`
+- [x] `bun run specs:check`

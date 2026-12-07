@@ -9,6 +9,7 @@ import { isMongoShellSyntax } from '@/lib/mongoShellParser';
 import { DatabaseType } from '@/types/database';
 import { cn } from '@/lib/utils';
 import { MONGO_SHELL_LANGUAGE_ID } from '@/lib/editor/mongoShellLanguage';
+import { REDIS_LANGUAGE_ID } from '@/lib/editor/redisLanguage';
 import { SqlCodeEditor } from '@/components/editor/SqlCodeEditor';
 import { sqlFlowService } from '@/services/sqlFlow.service';
 import type { SqlFlowGraph } from '@/types/sqlFlow';
@@ -43,6 +44,7 @@ export function SqlEditorPanel({
   updateTabEditorMode,
 }: SqlEditorPanelProps) {
   const isMongo = connectionType === DatabaseType.MONGODB;
+  const isRedis = connectionType === DatabaseType.REDIS;
   const localViewRef = useRef<EditorView | null>(null);
   const prevTabIdRef = useRef<string>(activeTab.id);
   const viewStatesRef = useRef<Record<string, EditorViewState>>({});
@@ -241,11 +243,13 @@ export function SqlEditorPanel({
     };
   }, [updateTabViewState]);
 
-  const editorLanguage = isShellMode
-    ? MONGO_SHELL_LANGUAGE_ID
-    : isMongo
-      ? 'json'
-      : 'sql';
+  const editorLanguage = isRedis
+    ? REDIS_LANGUAGE_ID
+    : isShellMode
+      ? MONGO_SHELL_LANGUAGE_ID
+      : isMongo
+        ? 'json'
+        : 'sql';
 
   const modeChips = [
     { id: 'mongosh' as EditorMode, label: 'Shell', icon: Terminal },
@@ -357,9 +361,9 @@ export function SqlEditorPanel({
         <div className="flex items-center gap-2">
           <span className={cn(
             'text-[var(--ch-text-9)] font-mono uppercase tracking-wider',
-            isShellMode ? 'text-emerald-400/70' : isMongo ? 'text-blue-400/70' : 'text-primary/70'
+            isRedis ? 'text-amber-400/70' : isShellMode ? 'text-emerald-400/70' : isMongo ? 'text-blue-400/70' : 'text-primary/70'
           )}>
-            {editorLanguage}
+            {isRedis ? 'Redis Command' : editorLanguage}
           </span>
         </div>
       </div>
